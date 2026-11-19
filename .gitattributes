@@ -1,0 +1,6 @@
+# Preserve bytes: migrations, sandbox inputs and frozen assets have recorded hashes.
+* -text
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+# Diff context lines and frozen third-party fixtures must remain byte-for-byte intact.
+*.diff -whitespace
+evaluation/datasets/oss_python_v1/** -whitespace

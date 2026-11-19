@@ -1,0 +1,11 @@
+{
+  "profile": "python311-basic",
+  "image_id": "sha256:a1052789f0306ed54d198aecd9452ba1ffbc587951041c0b1818cc1cfba45fbe",
+  "tag": "devagent-pytest:python311-basic-v1",
+  "build_files": {
+    "Dockerfile": "7514c52d388df2943fc042f8ca0544c4dbc688fe8d6414be888522dce132172c",
+    "requirements.txt": "db3458260db14dc8383649f61244fc3a3b99b7c83b67c07e2f1e57059496a2ed",
+    "pytest.ini": "4cda3d78f852a860fc9dd659207487bd479648ce2a8e2b50c07620464e250709",
+    "entrypoint.py": "92401814852d4cd4d6a7e7f50b9594f08393a9a6f88ea040ba2e7d324013b49f"
+  }
+}

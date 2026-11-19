@@ -1,0 +1,11 @@
+PR296 factual summary; this is not an original traceback.
+Source: https://github.com/pallets/itsdangerous/pull/296
+Diagnosis snapshot: 3b762645dab2250933311f8612989a4075100659
+
+A range-related failure was reported while processing a timed signed value
+with a very large timestamp. The observed exception was not the expected
+signature-validation error. This summary describes the reported symptom,
+without a fix explanation, copied stack frames or source excerpts.
+The diagnosis snapshot is the PR base, not a proven incident commit.
+The original report text remains local; its redistribution rights are unconfirmed.
+Reported exception type: ValueError

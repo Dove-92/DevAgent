@@ -1,0 +1,46 @@
+{
+  "version": "oss_python_v1_scoring_public_facts_2",
+  "date": "2026-11-19",
+  "frozen_reference_manifest_sha256": "4424b6eb92180b96f8f0499fc0c222591d5aff63eb035e1d369720f0da25b833",
+  "authorship": "assistant_authored_source_verified_not_human_reviewed",
+  "reference_targets_precede_first_model_run": true,
+  "detailed_protocol_published_after_initial_review_testgen_run": true,
+  "extra_llm_judge": false,
+  "agent_prompt_or_threshold_tuning": false,
+  "review": {
+    "known_positive": "PR296 missing32-bit OverflowError, independently supported by Issue300/PR299",
+    "negative_control": "PR299 exception-handler fix; no exhaustive absence-of-defects claim",
+    "match": "Same source path/right-side overlap and explicit OverflowError signal; semantic confirmation by source review",
+    "unmatched_findings": "unverified until source review; no automatic precision"
+  },
+  "repo_qa": {
+    "ranking": "Real prepare_retrieval result observed without substituting output",
+    "recall_at_5": "Unique expected (file_path,symbol) pairs found in reranked top5 / fixed reference pairs",
+    "mrr_at_5": "1 / rank of first reference symbol in reranked top5, else0",
+    "unexecuted_metric": null,
+    "citations": "Exact committed line span and content hash, same repository UUID and commit; partial-line exceptions need row inspection"
+  },
+  "test_gen": {
+    "target_success": "Agent status done plus genuine ExecutionResult passed",
+    "counts": "Real JUnit passed/failed/errors/skipped; show target denominator separately",
+    "no_mutation_score_claim": true
+  },
+  "bug_locator": {
+    "root_cause_coverage": "Need actual candidate consistent with upstream cause and verified evidence, not only partial status",
+    "raw_path_guard": "Use the separate real container-capture raw file, not either public report summary.",
+    "bug296_views_share_one_defect": true,
+    "bug300_no_32bit_reproduction_claim": true,
+    "public_report_inputs": "Two project-authored factual summaries without captured frames; distinguish from the retained real reproduction traceback.",
+    "public_summary_scope": "Symptom facts only; fix facts stay in reference/provenance metadata, not the Agent input."
+  },
+  "execution_profile": {
+    "sequential_families": true,
+    "index_bgem_batch": 1,
+    "real_reranker_factory_evicts_bge_cache_first": true,
+    "no_model_output_substitution": true,
+    "gpu_start_mib": 3200,
+    "gpu_ram_live_stop_mib": 1024
+  },
+  "previous_dataset_sha256": "29b792c882d4aed566f672e5281ef66ad61427473255c6e455d18fe5a61edf5e",
+  "historical_scores_comparable": false
+}

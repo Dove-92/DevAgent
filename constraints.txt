@@ -1,0 +1,7 @@
+# Windows / Python 3.11 compatibility pins verified in devagent on 2026-11-08.
+# pip check and FlagEmbedding/CrossEncoder/BGE-M3/pymilvus imports passed.
+# Read-only PostgreSQL/Milvus connection checks passed on 2026-11-08.
+# See docs/deployment.md for installation order and validation limits.
+# Constraints do not install packages by themselves. Use with -c, not as requirements.
+pyarrow==14.0.2
+setuptools==81.0.0

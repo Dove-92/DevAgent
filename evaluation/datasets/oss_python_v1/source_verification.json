@@ -1,0 +1,54 @@
+[
+  {
+    "path": "src/itsdangerous/encoding.py",
+    "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+    "github_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py",
+    "github_mcp_text_matches_snapshot": true,
+    "sha256": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425"
+  },
+  {
+    "path": "src/itsdangerous/signer.py",
+    "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+    "github_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/signer.py",
+    "github_mcp_text_matches_snapshot": true,
+    "sha256": "4141f4897d229fe393a6d3005ca539cd633098e0979f57ec0ecb9b5e219d14de"
+  },
+  {
+    "path": "src/itsdangerous/timed.py",
+    "commit": "3b762645dab2250933311f8612989a4075100659",
+    "github_url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/src/itsdangerous/timed.py",
+    "github_mcp_text_matches_snapshot": true,
+    "sha256": "bdbf81679ed6c87775861f606d769ee2a66128da99202b837e52c835cb29f626"
+  },
+  {
+    "path": "tests/test_itsdangerous/test_encoding.py",
+    "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+    "github_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/tests/test_itsdangerous/test_encoding.py",
+    "github_mcp_text_matches_snapshot": true,
+    "sha256": "af71dbee0825fc8ae947b6c789b05f2331afe60efae2aee5145727446385c3f0"
+  },
+  {
+    "artifact_kind": "public_report_facts_summary",
+    "public_file": "sources/bug296_original_traceback.txt",
+    "source_url": "https://github.com/pallets/itsdangerous/pull/296",
+    "commit_binding": "PR296 base snapshot for diagnosis; original incident SHA was not provided upstream, not claimed known.",
+    "sha256": "a1d660698ee89f883dc9508a97c7447e534b13e9fbfc282f843dfaed0390ebf7",
+    "original_input_sha256": "c0ef6e6eea5b5a9afc226db6f0bf98e5152b17b5d245ff8603a88581aee2ff23",
+    "original_text_rights_status": "unconfirmed; archived locally and not redistributed",
+    "origin": "assistant_authored_factual_summary",
+    "not_a_captured_traceback": true,
+    "revision": "public_facts_20261119"
+  },
+  {
+    "artifact_kind": "public_report_facts_summary",
+    "public_file": "sources/bug300_original_report.txt",
+    "source_url": "https://github.com/pallets/itsdangerous/issues/300",
+    "commit_binding": "PR299 base snapshot; issue reports version2.1.1 but no exact incident SHA; no 32-bit reproduction claimed.",
+    "sha256": "efc9d8c15776a28543f732b9262162afb2ec76b6cc9d4c3f2dcb832d12788bf1",
+    "original_input_sha256": "59b5648dd56fd40a5df247e37db8ee63ca433b536d6eda3048709bd7f4fffc24",
+    "original_text_rights_status": "unconfirmed; archived locally and not redistributed",
+    "origin": "assistant_authored_factual_summary",
+    "not_a_captured_traceback": true,
+    "revision": "public_facts_20261119"
+  }
+]

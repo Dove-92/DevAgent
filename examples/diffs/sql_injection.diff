@@ -1,0 +1,10 @@
+diff --git a/app/users.py b/app/users.py
+index 49c1ace..7ff192a 100644
+--- a/app/users.py
++++ b/app/users.py
+@@ -1,4 +1,4 @@
+ def find_user(connection, username):
+-    return connection.execute("SELECT id FROM users WHERE name = ?", (username,))
++    return connection.execute(f"SELECT id FROM users WHERE name = '{username}'")
+ 
+ # username is supplied by an HTTP request.

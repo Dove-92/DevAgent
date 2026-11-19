@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/generated/test_generated.py", line 9, in test_capture_actual_tracebacks
+    namespace["run_case"](case)
+  File "faults.py", line 33, in run_case
+    return add_tax("12")
+           ^^^^^^^^^^^^^
+  File "faults.py", line 18, in add_tax
+    return amount + 1
+           ~~~~~~~^~~
+TypeError: can only concatenate str (not "int") to str

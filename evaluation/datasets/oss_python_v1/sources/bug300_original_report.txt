@@ -1,0 +1,12 @@
+Issue300 factual summary; this is not an original report or traceback.
+Source: https://github.com/pallets/itsdangerous/issues/300
+Related upstream change: https://github.com/pallets/itsdangerous/pull/299
+Diagnosis snapshot: faa28bccc85ee47a8274536dd3649a0b67d0a75b
+
+A failure involving a large timestamp was reported on 32-bit Python 3.9
+with ItsDangerous 2.1.1. No 32-bit reproduction is claimed by this project.
+The diagnosis snapshot is a related PR base, not a proven incident commit.
+This project-authored symptom summary contains no fix explanation, original
+report prose, third-party source excerpt or captured stack frames.
+Original text rights remain unconfirmed.
+Reported exception type: OverflowError

@@ -1,0 +1,38 @@
+[
+  {
+    "snapshot": "fixed",
+    "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+    "files": 19,
+    "chunks": 153,
+    "ast_fallback_files": [],
+    "max_chunk_utf8_bytes": 3116,
+    "total_chunk_utf8_bytes": 57152,
+    "model_loaded": false,
+    "token_counts_measured": false,
+    "rst_docs_excluded_by_current_loader": true
+  },
+  {
+    "snapshot": "bug296",
+    "commit": "3b762645dab2250933311f8612989a4075100659",
+    "files": 19,
+    "chunks": 151,
+    "ast_fallback_files": [],
+    "max_chunk_utf8_bytes": 2988,
+    "total_chunk_utf8_bytes": 56172,
+    "model_loaded": false,
+    "token_counts_measured": false,
+    "rst_docs_excluded_by_current_loader": true
+  },
+  {
+    "snapshot": "bug300",
+    "commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+    "files": 19,
+    "chunks": 153,
+    "ast_fallback_files": [],
+    "max_chunk_utf8_bytes": 3116,
+    "total_chunk_utf8_bytes": 57152,
+    "model_loaded": false,
+    "token_counts_measured": false,
+    "rst_docs_excluded_by_current_loader": true
+  }
+]

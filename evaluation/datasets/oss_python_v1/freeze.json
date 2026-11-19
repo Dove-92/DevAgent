@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-19",
+  "revision": "public_facts_20261119",
+  "dataset_json_sha256": "4424b6eb92180b96f8f0499fc0c222591d5aff63eb035e1d369720f0da25b833",
+  "previous_dataset_sha256": "29b792c882d4aed566f672e5281ef66ad61427473255c6e455d18fe5a61edf5e",
+  "previous_freeze_sha256": "d753b521ae58194dac5060cb12219a68dcfac9c38200df005cc526802c2a3f71",
+  "historical_scores_comparable": false,
+  "changed_input_cases": [
+    "bug296_original",
+    "bug300_original"
+  ],
+  "revision_reason": "Public factual summaries replace verbatim report inputs; original local evidence is preserved. No model results are changed or claimed.",
+  "files": {
+    "corpus_profile.json": "c7be718c82679c32fd0657f156480011ad81632bb5ead1970c2920f27b027a39",
+    "dataset.json": "4424b6eb92180b96f8f0499fc0c222591d5aff63eb035e1d369720f0da25b833",
+    "README.md": "19a7a2a79bfec4fccd5be13001a2ed178c18ee751891202ea658c4c704ab28fe",
+    "scoring_protocol.json": "af9d05f07e9d50466781fc3465b246e350936cd51992353c2a80c9a36f15feb5",
+    "source_verification.json": "1419f18048af7b333b387fe96027ad392e9aafa281045d5002ee4c90ba1328d8",
+    "sources/bug296_original_traceback.txt": "a1d660698ee89f883dc9508a97c7447e534b13e9fbfc282f843dfaed0390ebf7",
+    "sources/bug296_reproduced_normalized.txt": "bbad6ba3bc0dee25ababbbeee5fb8e651f08f5ebf2f2ee9aee39f11710a48774",
+    "sources/bug296_reproduced_raw.txt": "c2dc6f3d4440f42ec9ef60169b0bbd0219a0ad2252291c488171ee30b4bcd53f",
+    "sources/bug300_original_report.txt": "efc9d8c15776a28543f732b9262162afb2ec76b6cc9d4c3f2dcb832d12788bf1",
+    "sources/github_mcp_license_pr299.json": "0b9d11f7b2b6952ab5c5fc012f3dce5181a2487a03612f9d2c60ed4efb87439d",
+    "sources/github_mcp_raw.json": "8503aaf8a1cb71186bc3eb995bd33612557e24a58d5d6263df29440062d23363",
+    "sources/github_mcp_source_files.json": "e823003b3530fafa16440e11455cd6b05e859f8b2200d1098cc390a88dd32f87",
+    "sources/LICENSE.itsdangerous.rst": "63af09891b6be8ad1a4252ed43af0f4efba7fc948e228367bed7f3c5ae0b09d7",
+    "sources/pr296.diff": "5b58db2921d48a5b67bb221ce0e3abb7c1725d5b881c5b197296e68a4cf2be43",
+    "sources/pr299.diff": "c0a82223a75365662f2ff206f14dba6947d31d873bde80bb353b92eb2e15d651",
+    "sources/reference_fixed/encoding.py": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425",
+    "sources/reference_fixed/signer.py": "4141f4897d229fe393a6d3005ca539cd633098e0979f57ec0ecb9b5e219d14de",
+    "sources/reference_fixed/timed.py": "17f620d6c7dd8e771802a220a2349cd0c99e5ff85503e71eaed1b2090b2fae97"
+  }
+}

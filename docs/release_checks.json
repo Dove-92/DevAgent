@@ -1,0 +1,164 @@
+{
+  "date": "2026-11-19",
+  "formal_project": "DevAgent",
+  "upload_files": 205,
+  "upload_list_basis": "205 public paths; local upload_files.txt excluded, other selected source paths unchanged",
+  "path_replacements": {
+    "docs/05_implementation_plan_lite.md": "docs/roadmap.md",
+    "docs/10_technical_design.md": "docs/architecture.md"
+  },
+  "original_file_comparison": {
+    "same_before": 183,
+    "different_before": 14,
+    "release_only_before": 9,
+    "modified_existing": [
+      ".env.example",
+      ".gitignore",
+      "AGENTS.md",
+      "README.md",
+      "constraints.txt",
+      "docs/development_journal.md",
+      "docs/interview_notes.md",
+      "evaluation/README.md",
+      "frontend/README.md",
+      "requirements.txt",
+      "tests/integration/test_agent_mcp_integration.py",
+      "tests/integration/test_reports_integration.py",
+      "tests/test_agent_contracts.py",
+      "tests/test_oss_evaluation.py",
+      "tests/test_staged_index.py"
+    ],
+    "deleted_original_files": 0,
+    "core_backend_frontend_scripts_and_sandbox": "byte-identical",
+    "real_env": "unchanged"
+  },
+  "read_only_release_copy": {
+    "files_verified": 206,
+    "changed": [],
+    "used_as_formal_project": false
+  },
+  "python_syntax": {
+    "project_files": 130,
+    "upload_files": 127,
+    "errors": 0
+  },
+  "offline_pytest": {
+    "passed": 420,
+    "skipped_git_writing_fixtures": 28,
+    "integration_deselected": 33,
+    "failures": 0,
+    "errors": 0,
+    "warnings": 2,
+    "seconds": 25.79,
+    "scope": "original project, including 13 local-only staged-index tests"
+  },
+  "git_task_constraints": {
+    "mutation_or_remote_commands_executed": 0,
+    "blocked_attempts": 0,
+    "existing_snapshot_read_calls": 22,
+    "temporary_git_index_created": false
+  },
+  "frontend": {
+    "sse_tests_passed": 3,
+    "typecheck": "passed",
+    "build": "passed",
+    "vite_build_seconds": 24.35,
+    "existing_dist_untouched": true,
+    "dependencies_installed": false,
+    "warnings": [
+      "two third-party PURE annotations",
+      "main JS exceeds 500 kB"
+    ]
+  },
+  "configuration_template": "fields/types validated with existing real model directories read-only; no fake weights or inference",
+  "pip_check": "No broken requirements found; existing environment only",
+  "ignore_rules": {
+    "whitelist_items_ignored": [],
+    "pattern_probes_checked": 24,
+    "method": "static evaluation of the currently used simple gitignore patterns; no Git index"
+  },
+  "not_executed": [
+    "new Python environment installation",
+    "real model inference",
+    "database or Milvus integration",
+    "Docker build/run",
+    "browser and load tests"
+  ],
+  "pending": [
+    "reused-source and upstream discussion authorization",
+    "cold-start report recovery",
+    "assertion and diagnosis quality",
+    "fresh-machine deployment"
+  ],
+  "security_scan": {
+    "scope": "Current corrected working-tree publication files (205); staged pre-correction blobs were not updated.",
+    "real_secret_copies": [],
+    "common_token_patterns": [],
+    "personal_absolute_paths": [],
+    "files_over_5_mib": [],
+    "synthetic_test_credentials": "retained as test fixtures, not real keys"
+  },
+  "markdown_links": {
+    "missing_or_outside_upload_whitelist": []
+  },
+  "hash_checks": {
+    "frozen_evaluation_assets": "passed",
+    "sandbox_build_inputs": "passed",
+    "seccomp": "passed"
+  },
+  "historical_checks_note": "offline_pytest and frontend fields above describe the earlier migration; current publication correction is recorded separately.",
+  "public_materials_correction": {
+    "date": "2026-11-19",
+    "dataset_revision": "public_facts_20261119",
+    "dataset_sha256": "4424b6eb92180b96f8f0499fc0c222591d5aff63eb035e1d369720f0da25b833",
+    "historical_scores_comparable": false,
+    "public_files": 205,
+    "original_records_archived_locally": true,
+    "staged_index_updated": false,
+    "core_logic_changed": false,
+    "targeted_offline_tests": {
+      "passed": 15,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.12,
+      "scope": "test_oss_evaluation.py and test_oss_resume.py; no live models or services"
+    },
+    "modified_public_files": [
+      ".gitignore",
+      "AGENTS.md",
+      "THIRD_PARTY_NOTICES.md",
+      "docs/dependency_licenses.md",
+      "docs/release_checks.json",
+      "docs/release_manifest.md",
+      "docs/release_validation.md",
+      "evaluation/README.md",
+      "evaluation/datasets/oss_python_v1/README.md",
+      "evaluation/datasets/oss_python_v1/dataset.json",
+      "evaluation/datasets/oss_python_v1/freeze.json",
+      "evaluation/datasets/oss_python_v1/scoring_protocol.json",
+      "evaluation/datasets/oss_python_v1/source_verification.json",
+      "evaluation/datasets/oss_python_v1/sources/bug296_original_traceback.txt",
+      "evaluation/datasets/oss_python_v1/sources/bug300_original_report.txt",
+      "evaluation/datasets/oss_python_v1/sources/github_mcp_raw.json",
+      "evaluation/runner.py",
+      "evaluation/summarize.py",
+      "tests/test_oss_evaluation.py",
+      "tests/test_oss_resume.py"
+    ],
+    "preserved_source_artifacts": 10,
+    "frozen_assets_verified": 18,
+    "working_tree_python_syntax_files": 127,
+    "working_tree_json_files": 15,
+    "working_tree_security_scan": {
+      "secret_matches": [],
+      "personal_paths": [],
+      "files_over_5_mib": []
+    },
+    "working_tree_links_missing": [],
+    "flagembedding_1_4_2_license_sha256": "587a673933425dbc36ec61268d3b954051b2d3ef3c9b322ede357976055ffdd5",
+    "original_archive_verified": true,
+    "index_sha256_before": "5091914413b747c8702a78f99029db46f99d799b074252708d4a8c0fe4482cc5",
+    "index_sha256_after": "5091914413b747c8702a78f99029db46f99d799b074252708d4a8c0fe4482cc5",
+    "staged_blobs_still_pre_correction": true
+  }
+}

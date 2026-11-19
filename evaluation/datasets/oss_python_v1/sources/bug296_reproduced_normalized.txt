@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/generated/test_generated.py", line 7, in test_upstream_future_timestamp_regression
+    TimestampSigner("secret-key").unsign(signed)
+  File "src/itsdangerous/timed.py", line 127, in unsign
+    ts_dt = self.timestamp_to_datetime(ts_int)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "src/itsdangerous/timed.py", line 47, in timestamp_to_datetime
+    return datetime.fromtimestamp(ts, tz=timezone.utc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: year 695863352 is out of range

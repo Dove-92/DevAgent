@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/generated/test_generated.py", line 9, in test_capture_actual_tracebacks
+    namespace["run_case"](case)
+  File "faults.py", line 31, in run_case
+    return first_item([])
+           ^^^^^^^^^^^^^^
+  File "faults.py", line 14, in first_item
+    return values[0]
+           ~~~~~~^^^
+IndexError: list index out of range

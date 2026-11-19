@@ -1,0 +1,81 @@
+{
+  "format": "curated_public_provenance_v1",
+  "revision": "public_facts_20261119",
+  "legacy_filename_note": "This file is a minimal public source manifest, not a raw MCP response. Original local records are preserved outside the upload list.",
+  "repository": "pallets/itsdangerous",
+  "repository_url": "https://github.com/pallets/itsdangerous",
+  "repository_code_license": "BSD-3-Clause",
+  "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+  "license_scope": "Repository code and retained code patches only; not a blanket license for report text or project-authored summaries.",
+  "records": [
+    {
+      "kind": "pull_request",
+      "number": 296,
+      "url": "https://github.com/pallets/itsdangerous/pull/296",
+      "base_commit": "3b762645dab2250933311f8612989a4075100659",
+      "head_commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "facts": [
+        "The changed timestamp handler catches ValueError and OSError.",
+        "The added regression covers an invalid signed value with a large future timestamp."
+      ],
+      "public_summary_file": "sources/bug296_original_traceback.txt",
+      "patch_file": "sources/pr296.diff",
+      "summary_origin": "assistant_authored_factual_summary",
+      "original_text_rights_status": "unconfirmed; original prose and source excerpts are not redistributed",
+      "public_summary_file_sha256": "a1d660698ee89f883dc9508a97c7447e534b13e9fbfc282f843dfaed0390ebf7",
+      "patch_file_sha256": "5b58db2921d48a5b67bb221ce0e3abb7c1725d5b881c5b197296e68a4cf2be43"
+    },
+    {
+      "kind": "pull_request",
+      "number": 299,
+      "url": "https://github.com/pallets/itsdangerous/pull/299",
+      "base_commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+      "head_commit": "3edfbbbc615be5090d452bbf8a13dfdd68436659",
+      "facts": [
+        "The timestamp handler is extended to catch OverflowError.",
+        "This change addresses the 32-bit timestamp issue linked as Issue300."
+      ],
+      "patch_file": "sources/pr299.diff",
+      "summary_origin": "assistant_authored_factual_summary",
+      "original_text_rights_status": "unconfirmed; original prose and source excerpts are not redistributed",
+      "patch_file_sha256": "c0a82223a75365662f2ff206f14dba6947d31d873bde80bb353b92eb2e15d651"
+    },
+    {
+      "kind": "issue",
+      "number": 300,
+      "url": "https://github.com/pallets/itsdangerous/issues/300",
+      "related_pull_request": 299,
+      "diagnosis_commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+      "incident_commit_known": false,
+      "reported_environment": {
+        "python": "3.9",
+        "platform_bits": 32,
+        "itsdangerous": "2.1.1"
+      },
+      "facts": [
+        "A timestamp conversion overflow was reported on a 32-bit platform.",
+        "A 32-bit reproduction has not been performed by this project."
+      ],
+      "public_summary_file": "sources/bug300_original_report.txt",
+      "summary_origin": "assistant_authored_factual_summary",
+      "original_text_rights_status": "unconfirmed; original prose and source excerpts are not redistributed",
+      "public_summary_file_sha256": "efc9d8c15776a28543f732b9262162afb2ec76b6cc9d4c3f2dcb832d12788bf1"
+    }
+  ],
+  "license_records": [
+    {
+      "source_uri": "repo://pallets/itsdangerous/sha/3b762645dab2250933311f8612989a4075100659/contents/LICENSE.rst",
+      "license_file": "sources/LICENSE.itsdangerous.rst",
+      "content_sha256": "63af09891b6be8ad1a4252ed43af0f4efba7fc948e228367bed7f3c5ae0b09d7",
+      "license": "BSD-3-Clause",
+      "scope": "ItsDangerous repository code only"
+    },
+    {
+      "source_uri": "repo://pallets/itsdangerous/sha/3edfbbbc615be5090d452bbf8a13dfdd68436659/contents/LICENSE.rst",
+      "license_file": "sources/LICENSE.itsdangerous.rst",
+      "content_sha256": "63af09891b6be8ad1a4252ed43af0f4efba7fc948e228367bed7f3c5ae0b09d7",
+      "license": "BSD-3-Clause",
+      "scope": "ItsDangerous repository code only"
+    }
+  ]
+}

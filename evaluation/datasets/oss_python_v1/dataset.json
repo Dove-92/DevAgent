@@ -1,0 +1,458 @@
+{
+  "dataset_id": "oss_python_v1",
+  "created_date": "2026-11-11",
+  "repositories": [
+    {
+      "name": "pallets/itsdangerous",
+      "source": "GitHub MCP read-only metadata plus shallow fixed-SHA Git snapshots",
+      "snapshots": {
+        "fixed": {
+          "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+          "local_path": "data/repositories/oss_itsdangerous_fixed"
+        },
+        "bug296": {
+          "commit": "3b762645dab2250933311f8612989a4075100659",
+          "local_path": "data/repositories/oss_itsdangerous_bug296"
+        },
+        "bug300": {
+          "commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+          "local_path": "data/repositories/oss_itsdangerous_bug300"
+        }
+      },
+      "github_mcp_record": "sources/github_mcp_raw.json",
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "license_scope": "ItsDangerous repository code only",
+      "github_record_format": "curated_public_provenance_v1"
+    }
+  ],
+  "cases": [
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "review_296",
+      "agent": "code_review",
+      "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "base_commit": "3b762645dab2250933311f8612989a4075100659",
+      "source_url": "https://github.com/pallets/itsdangerous/pull/296",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/LICENSE.rst",
+      "input_file": "sources/pr296.diff",
+      "input_sha256": "5b58db2921d48a5b67bb221ce0e3abb7c1725d5b881c5b197296e68a4cf2be43",
+      "data_origin": {
+        "patch": "upstream_real",
+        "rubric": "assistant_authored_upstream_verified"
+      },
+      "evaluation_kind": "known_omission",
+      "reference": {
+        "known_findings": [
+          {
+            "condition": "On a 32-bit platform a malformed huge timestamp can raise OverflowError, which the ValueError/OSError handler omits.",
+            "file_path": "src/itsdangerous/timed.py",
+            "new_lines": [
+              127,
+              131
+            ],
+            "term": "OverflowError",
+            "verified_by": [
+              "https://github.com/pallets/itsdangerous/issues/300",
+              "https://github.com/pallets/itsdangerous/pull/299"
+            ]
+          }
+        ],
+        "scope": "Partial ground truth for the changed exception handler; unmatched findings require source review, not automatic false-positive labels."
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "upstream_code_diff",
+      "input_license": "BSD-3-Clause"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "review_299",
+      "agent": "code_review",
+      "commit": "3edfbbbc615be5090d452bbf8a13dfdd68436659",
+      "base_commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+      "source_url": "https://github.com/pallets/itsdangerous/pull/299",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/3edfbbbc615be5090d452bbf8a13dfdd68436659/LICENSE.rst",
+      "input_file": "sources/pr299.diff",
+      "input_sha256": "c0a82223a75365662f2ff206f14dba6947d31d873bde80bb353b92eb2e15d651",
+      "data_origin": {
+        "patch": "upstream_real",
+        "rubric": "assistant_authored_upstream_verified"
+      },
+      "evaluation_kind": "negative_control",
+      "reference": {
+        "known_findings": [],
+        "scope": "Partial ground truth for the changed exception handler; unmatched findings require source review, not automatic false-positive labels."
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "upstream_code_diff",
+      "input_license": "BSD-3-Clause"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "qa_base64",
+      "agent": "repo_qa",
+      "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "source_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L28-L38",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/LICENSE.rst",
+      "question": "在 `src/itsdangerous/encoding.py` 中，`base64_decode` 怎样处理文本输入、补齐 Base64 填充和转换解码异常？请引用代码。",
+      "data_origin": {
+        "code": "upstream_real",
+        "question": "assistant_authored_source_verified",
+        "reference_answer": "assistant_authored_source_verified"
+      },
+      "reference": {
+        "facts": [
+          "Text is converted with ASCII and errors=ignore.",
+          "Append b\"=\" * (-len(string) % 4).",
+          "TypeError or ValueError is chained as BadData."
+        ],
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "symbol": "base64_decode",
+            "start_line": 28,
+            "end_line": 38,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L28-L38",
+            "file_sha256": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425"
+          },
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "symbol": "want_bytes",
+            "start_line": 11,
+            "end_line": 17,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L11-L17",
+            "file_sha256": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425"
+          }
+        ]
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "project_authored_task",
+      "input_license": null
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "qa_rotation",
+      "agent": "repo_qa",
+      "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "source_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/signer.py#L173-L204",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/LICENSE.rst",
+      "question": "`Signer` 的密钥轮换怎样工作？签名默认用列表中的哪把密钥，`Signer.verify_signature` 按什么顺序尝试密钥？请引用代码。",
+      "data_origin": {
+        "code": "upstream_real",
+        "question": "assistant_authored_source_verified",
+        "reference_answer": "assistant_authored_source_verified"
+      },
+      "reference": {
+        "facts": [
+          "Signing derives from the last/newest secret key by default.",
+          "Verification iterates reversed(secret_keys), accepting any matching old/new key.",
+          "Malformed Base64 signatures return False."
+        ],
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "symbol": "Signer.derive_key",
+            "start_line": 173,
+            "end_line": 204,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/signer.py#L173-L204",
+            "file_sha256": "4141f4897d229fe393a6d3005ca539cd633098e0979f57ec0ecb9b5e219d14de"
+          },
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "symbol": "Signer.verify_signature",
+            "start_line": 218,
+            "end_line": 233,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/signer.py#L218-L233",
+            "file_sha256": "4141f4897d229fe393a6d3005ca539cd633098e0979f57ec0ecb9b5e219d14de"
+          },
+          {
+            "file_path": "src/itsdangerous/signer.py",
+            "symbol": "Signer.get_signature",
+            "start_line": 206,
+            "end_line": 211,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/signer.py#L206-L211",
+            "file_sha256": "4141f4897d229fe393a6d3005ca539cd633098e0979f57ec0ecb9b5e219d14de"
+          }
+        ]
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "project_authored_task",
+      "input_license": null
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "test_base64",
+      "agent": "test_gen",
+      "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "source_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L20-L25",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/LICENSE.rst",
+      "path": "src/itsdangerous/encoding.py",
+      "symbol": "base64_encode",
+      "expected_behavior": "只测试 base64_encode。str输入先用UTF-8编码，bytes直接使用；返回URL-safe Base64 bytes，去掉末尾等号填充。覆盖ASCII、非ASCII、空输入与会产生填充的短输入，非bytes-like的None或整数应抛TypeError。预期值可与标准库base64.urlsafe_b64encode(...).rstrip(b\"=\")比较。",
+      "data_origin": {
+        "source": "upstream_real",
+        "task_specification": "assistant_authored_source_verified",
+        "tests": "llm_generated_only_during_evaluation"
+      },
+      "reference": {
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "symbol": "base64_encode",
+            "start_line": 20,
+            "end_line": 25,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L20-L25",
+            "file_sha256": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425"
+          }
+        ],
+        "upstream_tests_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/tests/test_itsdangerous/test_encoding.py"
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "project_authored_task",
+      "input_license": null
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "test_bytes_int",
+      "agent": "test_gen",
+      "commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+      "source_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L53-L54",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/LICENSE.rst",
+      "path": "src/itsdangerous/encoding.py",
+      "symbol": "bytes_to_int",
+      "expected_behavior": "只测试 bytes_to_int。以无符号64位大端解释bytes，不足8字节在左边补零；空bytes返回0，八个0xff返回2**64-1，超过8字节抛struct.error。包含普通数值、边界和异常场景，不修改目标源码。",
+      "data_origin": {
+        "source": "upstream_real",
+        "task_specification": "assistant_authored_source_verified",
+        "tests": "llm_generated_only_during_evaluation"
+      },
+      "reference": {
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/encoding.py",
+            "symbol": "bytes_to_int",
+            "start_line": 53,
+            "end_line": 54,
+            "url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/src/itsdangerous/encoding.py#L53-L54",
+            "file_sha256": "a6087ceac9c70bbe9d3cb3429cf96b8d1e526982ff33c1fe81646288b35b8425"
+          }
+        ],
+        "upstream_tests_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/tests/test_itsdangerous/test_encoding.py"
+      },
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "project_authored_task",
+      "input_license": null
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "bug296_original",
+      "agent": "bug_locator",
+      "commit": "3b762645dab2250933311f8612989a4075100659",
+      "source_url": "https://github.com/pallets/itsdangerous/pull/296",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/LICENSE.rst",
+      "input_file": "sources/bug296_original_traceback.txt",
+      "capture_required": false,
+      "defect_group": "itsdangerous_296",
+      "data_origin": {
+        "defect": "upstream_reported",
+        "input": "assistant_authored_factual_summary",
+        "original_text_redistributed": false,
+        "synthetic_traceback": false
+      },
+      "reference": {
+        "root_cause": "Invalid signature branch converts an attacker-controlled huge timestamp without guarding datetime range errors; ValueError/OSError leaks instead of BadTimeSignature.",
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.timestamp_to_datetime",
+            "start_line": 39,
+            "end_line": 47,
+            "url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/src/itsdangerous/timed.py#L39-L47",
+            "file_sha256": "bdbf81679ed6c87775861f606d769ee2a66128da99202b837e52c835cb29f626"
+          },
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.unsign",
+            "start_line": 78,
+            "end_line": 157,
+            "url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/src/itsdangerous/timed.py#L78-L157",
+            "file_sha256": "bdbf81679ed6c87775861f606d769ee2a66128da99202b837e52c835cb29f626"
+          }
+        ],
+        "regression_test_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/tests/test_itsdangerous/test_timed.py#L69-L78",
+        "fixed_commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+        "notes": "This summary has no raw frames; it does not measure the historical external-path guard."
+      },
+      "commit_binding": "PR296 base snapshot for diagnosis; original incident SHA was not provided upstream, not claimed known.",
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "report_facts_summary",
+      "input_license": null,
+      "input_rights_status": "Project-authored factual summary; no separate root license granted.",
+      "upstream_report_text_rights_status": "unconfirmed; verbatim input and embedded third-party source removed from public assets",
+      "legacy_case_id_note": "Identifier retained for selection compatibility; input changed in public_facts_20261119",
+      "input_sha256": "a1d660698ee89f883dc9508a97c7447e534b13e9fbfc282f843dfaed0390ebf7"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "bug296_reproduced",
+      "agent": "bug_locator",
+      "commit": "3b762645dab2250933311f8612989a4075100659",
+      "source_url": "https://github.com/pallets/itsdangerous/pull/296",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/LICENSE.rst",
+      "input_file": "sources/bug296_reproduced_normalized.txt",
+      "capture_required": true,
+      "defect_group": "itsdangerous_296",
+      "data_origin": {
+        "defect": "upstream_real",
+        "traceback": "upstream_regression_reproduced_in_docker",
+        "reproduction_harness": "assistant_authored_no_source_modification",
+        "normalization": "Only strip /workspace/ container mount prefix; preserve raw traceback separately"
+      },
+      "reference": {
+        "root_cause": "Invalid signature branch converts an attacker-controlled huge timestamp without guarding datetime range errors; ValueError/OSError leaks instead of BadTimeSignature.",
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.timestamp_to_datetime",
+            "start_line": 39,
+            "end_line": 47,
+            "url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/src/itsdangerous/timed.py#L39-L47",
+            "file_sha256": "bdbf81679ed6c87775861f606d769ee2a66128da99202b837e52c835cb29f626"
+          },
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.unsign",
+            "start_line": 78,
+            "end_line": 157,
+            "url": "https://github.com/pallets/itsdangerous/blob/3b762645dab2250933311f8612989a4075100659/src/itsdangerous/timed.py#L78-L157",
+            "file_sha256": "bdbf81679ed6c87775861f606d769ee2a66128da99202b837e52c835cb29f626"
+          }
+        ],
+        "regression_test_url": "https://github.com/pallets/itsdangerous/blob/177196d3a5c7ad37b8ccbd0f88445aced07f1ca0/tests/test_itsdangerous/test_timed.py#L69-L78",
+        "fixed_commit": "177196d3a5c7ad37b8ccbd0f88445aced07f1ca0",
+        "notes": "Raw site-packages paths are intentionally not remapped by the Agent; record safe partial separately from root-cause coverage."
+      },
+      "commit_binding": "Exact unmodified Git snapshot to execute in the documented Docker reproduction.",
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "captured_traceback",
+      "input_license": null,
+      "raw_input_file": "sources/bug296_reproduced_raw.txt",
+      "raw_input_sha256": "c2dc6f3d4440f42ec9ef60169b0bbd0219a0ad2252291c488171ee30b4bcd53f",
+      "input_sha256": "bbad6ba3bc0dee25ababbbeee5fb8e651f08f5ebf2f2ee9aee39f11710a48774"
+    },
+    {
+      "repository": "pallets/itsdangerous",
+      "repository_url": "https://github.com/pallets/itsdangerous",
+      "upstream_real_code": true,
+      "injected_bug": false,
+      "human_reviewed": false,
+      "id": "bug300_original",
+      "agent": "bug_locator",
+      "commit": "faa28bccc85ee47a8274536dd3649a0b67d0a75b",
+      "source_url": "https://github.com/pallets/itsdangerous/issues/300",
+      "license_url": "https://github.com/pallets/itsdangerous/blob/faa28bccc85ee47a8274536dd3649a0b67d0a75b/LICENSE.rst",
+      "input_file": "sources/bug300_original_report.txt",
+      "defect_group": "itsdangerous_300",
+      "requires_platform": "32-bit Python (not reproduced by this 64-bit Docker runner)",
+      "data_origin": {
+        "defect": "upstream_reported",
+        "input": "assistant_authored_factual_summary",
+        "original_text_redistributed": false,
+        "synthetic_traceback": false
+      },
+      "reference": {
+        "root_cause": "32-bit datetime conversion raises OverflowError missing from exception tuple; fixed by PR299.",
+        "locations": [
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.timestamp_to_datetime",
+            "start_line": 39,
+            "end_line": 47,
+            "url": "https://github.com/pallets/itsdangerous/blob/faa28bccc85ee47a8274536dd3649a0b67d0a75b/src/itsdangerous/timed.py#L39-L47",
+            "file_sha256": "17f620d6c7dd8e771802a220a2349cd0c99e5ff85503e71eaed1b2090b2fae97"
+          },
+          {
+            "file_path": "src/itsdangerous/timed.py",
+            "symbol": "TimestampSigner.unsign",
+            "start_line": 78,
+            "end_line": 163,
+            "url": "https://github.com/pallets/itsdangerous/blob/faa28bccc85ee47a8274536dd3649a0b67d0a75b/src/itsdangerous/timed.py#L78-L163",
+            "file_sha256": "17f620d6c7dd8e771802a220a2349cd0c99e5ff85503e71eaed1b2090b2fae97"
+          }
+        ],
+        "reproduction": "Not claimed: original report only; no 32-bit emulation or injected OverflowError."
+      },
+      "commit_binding": "PR299 base snapshot; issue reports version2.1.1 but no exact incident SHA; no 32-bit reproduction claimed.",
+      "repository_code_license": "BSD-3-Clause",
+      "repository_code_license_copy": "sources/LICENSE.itsdangerous.rst",
+      "input_kind": "report_facts_summary",
+      "input_license": null,
+      "input_rights_status": "Project-authored factual summary; no separate root license granted.",
+      "upstream_report_text_rights_status": "unconfirmed; verbatim input and embedded third-party source removed from public assets",
+      "legacy_case_id_note": "Identifier retained for selection compatibility; input changed in public_facts_20261119",
+      "input_sha256": "efc9d8c15776a28543f732b9262162afb2ec76b6cc9d4c3f2dcb832d12788bf1"
+    }
+  ],
+  "protocol": {
+    "small_purposive_sample": true,
+    "independent_bug_groups": 2,
+    "bug296_views_are_not_independent_defects": true,
+    "no_agent_source_changes_for_samples": true,
+    "task_and_rubric_authorship": "assistant-authored, source-verified; not upstream official questions and not human-reviewed",
+    "no_extra_llm_judge": true,
+    "known_review_gold_is_incomplete": true,
+    "runtime": "Sequential Agent families; generated/reproduction code only in existing isolated Docker runner; no environment/service changes.",
+    "gpu_preflight_mib": 3200,
+    "runtime_ram_stop_mib": 1024,
+    "upstream_public_code_may_be_in_model_training_data": true,
+    "input_revision": "public_facts_20261119",
+    "historical_model_results_comparable": false,
+    "changed_input_cases": [
+      "bug296_original",
+      "bug300_original"
+    ]
+  },
+  "revision": "public_facts_20261119",
+  "previous_dataset_sha256": "29b792c882d4aed566f672e5281ef66ad61427473255c6e455d18fe5a61edf5e",
+  "revision_reason": "Replace two verbatim upstream report inputs with factual summaries and separate code/report rights; historical model results are not comparable."
+}
