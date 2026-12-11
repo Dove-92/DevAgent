@@ -1,4 +1,4 @@
-"""EduAgent dense+sparse adapter and scoped Milvus operations; no collection DDL."""
+"""Dense+sparse Milvus adapter with scoped operations and no collection DDL."""
 
 import gc
 import hashlib

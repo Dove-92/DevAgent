@@ -5,6 +5,7 @@ import hashlib
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, HTTPException
+from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
 from backend.core.orchestrator import OrchestratorRequest
@@ -23,14 +24,20 @@ async def report_user(credentials=Depends(bearer_scheme), settings=Depends(get_a
 
 async def get_report_service(request: Request):
     if request.app.state.report_service is None:
-        request.app.state.report_service = ReportService(ReportStore(get_app_database(request)))
+        request.app.state.report_service = ReportService(ReportStore(get_app_database(request), get_app_settings(request)))
     await request.app.state.report_service.initialize()
     return request.app.state.report_service
 
 
 @router.post('/unified/chat', status_code=202)
 async def submit_unified(body: OrchestratorRequest, user=Depends(report_user), service=Depends(get_report_service)):
-    return await service.submit(body, user.id)
+    from backend.core.repo_errors import RepositoryError
+    try:
+        return await service.submit(body, user.id)
+    except RepositoryError as exc:
+        if exc.code in ('WORKCOPY_COMMIT_MISMATCH', 'WORKCOPY_SAVE_INCOMPLETE', 'REPOSITORY_ASSESSMENT_REQUIRED'):
+            return JSONResponse(status_code=409, content={'error': {'code': exc.code, 'message': str(exc)}})
+        raise
 
 
 @router.get('/reports')

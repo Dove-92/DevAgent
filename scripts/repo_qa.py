@@ -32,6 +32,8 @@ def main():
     register = commands.add_parser("register")
     register.add_argument("--path", type=Path, required=True)
     register.add_argument("--alias", required=True)
+    register.add_argument("--source-url", help="Public GitHub HTTPS source; metadata is inspected by the backend.")
+    register.add_argument("--commit", help="Exact local snapshot Commit; required together with --source-url.")
     index = commands.add_parser("index")
     index.add_argument("--repo-id", type=UUID, required=True)
     smoke = commands.add_parser("smoke", help="Two real code chunks; read-only DB, no Milvus or LLM calls")
@@ -42,6 +44,8 @@ def main():
     ask.add_argument("--repo-id", type=UUID, required=True)
     ask.add_argument("--question", required=True)
     args = parser.parse_args()
+    if args.command == "register" and bool(args.source_url) != bool(args.commit):
+        parser.error("--source-url and --commit must be supplied together")
     settings = get_settings()
     configure_logging(settings, stream=sys.stderr)
     if args.command == "smoke":
@@ -59,7 +63,8 @@ def main():
     try:
         if args.command == "register":
             catalog = RepositoryCatalog(settings)
-            result = {"repository": str(catalog.register(args.path, args.alias, args.user_id)), "status": "not_indexed"}
+            source = {"source_url": args.source_url, "commit": args.commit} if args.source_url else {}
+            result = {"repository": str(catalog.register(args.path, args.alias, args.user_id, **source)), "status": "not_indexed"}
         elif args.command == "index":
             catalog, kb = RepositoryCatalog(settings), KnowledgeBaseClient(settings)
             result = index_repository(args.repo_id, args.user_id, catalog, kb)

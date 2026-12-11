@@ -1,4 +1,4 @@
-"""Resume's node-local gather, isolated attempts and result aggregation, adapted."""
+"""Code review node execution, isolated attempts, and result aggregation."""
 
 import asyncio
 import json
@@ -20,6 +20,7 @@ from backend.config import get_settings
 from backend.core.diff_parser import ParsedDiff, build_line_map, parse_unified_diff
 from backend.core.exceptions import DevAgentBaseError, InvalidInputError
 from backend.core.logger import get_logger
+from backend.core.resources import prepare_llm
 
 logger = get_logger(__name__)
 MAX_CONTEXT_BYTES = 48 * 1024
@@ -27,6 +28,7 @@ RETRY_DELAY_SECONDS = 0.2
 
 
 class ReviewFinding(Finding):
+    kind: Literal["defect", "suggestion"]
     category: Literal["logic", "boundary", "null_handling", "error_handling", "resource_lifecycle", "data_consistency",
                       "sql_injection", "command_injection", "path_traversal", "unsafe_deserialization", "access_control",
                       "secret_exposure", "readability", "naming", "misleading_comment", "duplication"]
@@ -60,6 +62,34 @@ def load_context_node(state: dict) -> dict:
     if len(text.encode("utf-8")) > MAX_CONTEXT_BYTES:
         raise InvalidInputError("Numbered review context exceeds 48 KiB; split the diff, no content was truncated.")
     return {"context_blocks": [{"text": text}]}
+
+
+async def load_review_context_node(state: dict, runtime: Runtime[ExecutionContext]) -> dict:
+    result = load_context_node(state)
+    if not state['input'].get('context_commit'):
+        return result
+    from backend.agents.code_review.context import prepare_source_context
+    from backend.agents.code_review.state import ReviewInput
+    from backend.mcp.agent_tools import verify_sources
+    request = ReviewInput.model_validate(state['input'])
+    chunks, warnings = await asyncio.to_thread(prepare_source_context, request, runtime.context, get_settings())
+    sources = [chunk.source.model_dump(mode='json') for chunk in chunks]
+    if runtime.context.use_mcp:
+        await verify_sources(sources, context=runtime.context, agent_type='code_review')
+    blocks = [json.dumps(chunk.source.model_dump(mode='json'), ensure_ascii=False) + '\n' + chunk.content for chunk in chunks]
+    text = result['context_blocks'][0]['text']
+    if blocks:
+        text = text.replace('上下文范围：仅当前Diff，不含完整仓库；', '上下文范围：当前Diff，附同Commit的有限参考源码；')
+        text += '\n\n以下为同Commit已核验的直接被调函数及必要导入，只用于解释变更；不是独立审查范围：\n' + '\n\n'.join(blocks)
+    else:
+        warnings.append('SOURCE_CONTEXT_EMPTY: no bounded callee implementation was available; no source context was added.')
+    if len(text.encode('utf-8')) > MAX_CONTEXT_BYTES:
+        raise InvalidInputError('Combined review context exceeds 48 KiB; split the diff, no content was truncated.')
+    result.update(context_blocks=[{'text': text}], context_sources=sources,
+                  warnings=[*state['warnings'], *warnings,
+                            f'BOUNDED_SOURCE_CONTEXT: {len(sources)} verified blocks from {request.context_commit}; findings remain diff-only.'])
+    logger.info('review.source_context', commit=request.context_commit, sources=len(sources), context_bytes=len(text.encode()))
+    return result
 
 
 def _retryable(exc: Exception) -> bool:
@@ -102,20 +132,28 @@ async def run_three_dimensions_node(state: dict, runtime: Runtime[ExecutionConte
         return {"dimension_results": [DimensionResult(dimension=d, status="partial", attempts=0,
                                                        elapsed_ms=0).model_dump(mode="json") for d in DIMENSIONS]}
     context_text = state["context_blocks"][0]["text"]
+    from backend.core.public_knowledge import prepare_public_knowledge, reference_messages
+    knowledge = await prepare_public_knowledge('code_review',
+        '审查 '+ ' '.join(file.path for file in parsed.files), context_text)
     observer_failures = []
     # Prepare once before fan-out: cold adapter setup belongs to total time, not one dimension.
     try:
         timeout = get_settings().llm_timeout_seconds
-        model = get_review_model()
+        model = await prepare_llm(get_review_model)
     except Exception as exc:
+        logger.error("review.initialization_failed", error=exc, exc_info=True)
         return {"dimension_results": [DimensionResult(dimension=d, status="failed", attempts=0,
-            error=_error(exc), elapsed_ms=0).model_dump(mode="json") for d in DIMENSIONS]}
+            error=_error(exc), elapsed_ms=0).model_dump(mode="json") for d in DIMENSIONS],
+            "public_knowledge":knowledge}
 
     async def review_one_dimension(dimension: str) -> dict:
         started, attempts = perf_counter(), 0
         if not await _notify(runtime.context, dimension, "started"):
             observer_failures.append(dimension)
-        messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=dimension_prompt(dimension, context_text))]
+        from backend.agents.contracts import historical_messages
+        from backend.core.dynamic_source import scope_messages
+        messages = [SystemMessage(content=SYSTEM_PROMPT), *scope_messages(state), *reference_messages(knowledge), *historical_messages(runtime.context),
+                    HumanMessage(content=dimension_prompt(dimension, context_text))]
         for attempt in range(2):
             try:
                 attempts = attempt + 1
@@ -126,6 +164,8 @@ async def run_three_dimensions_node(state: dict, runtime: Runtime[ExecutionConte
                                            attempts=attempts, elapsed_ms=(perf_counter() - started) * 1000)
                 break
             except Exception as exc:
+                logger.warning("review.dimension_failed", dimension=dimension, attempt=attempt + 1,
+                               error=exc, exc_info=True)
                 if attempt == 0 and _retryable(exc):
                     logger.warning("review.dimension_retry", dimension=dimension, error_type=type(exc).__name__)
                     if isinstance(exc, (ValidationError, OutputParserException)):
@@ -142,10 +182,10 @@ async def run_three_dimensions_node(state: dict, runtime: Runtime[ExecutionConte
         return response.model_dump(mode="json")
 
     results = await asyncio.gather(*(review_one_dimension(d) for d in DIMENSIONS))
-    warnings = list(state["warnings"])
+    warnings = [*state["warnings"], *knowledge['warnings']]
     if observer_failures:
         warnings.append("PROGRESS_OBSERVER_FAILED: review results were retained.")
-    return {"dimension_results": results, "warnings": warnings}
+    return {"dimension_results": results, "warnings": warnings, "public_knowledge":knowledge}
 
 
 def _invalid_reference(finding: Finding, parsed: ParsedDiff, mapping: dict, dimension: str) -> str | None:
@@ -180,7 +220,10 @@ def validate_findings_node(state: dict) -> dict:
             if reason:
                 invalid.append(reason)
             else:
-                valid.append(finding)
+                # Style observations remain visible without being counted as defects.
+                valid.append(finding.model_copy(update={"kind": "suggestion"})
+                             if dimension.dimension == "style" else finding)
+        dimension = dimension.model_copy(update={"findings": valid})
         if invalid:
             dimension = dimension.model_copy(update={"status": "partial", "findings": valid,
                 "error": AgentError(code="INVALID_FINDING", message="Some findings had unverifiable diff evidence.")})
@@ -203,7 +246,8 @@ def aggregate_node(state: dict) -> dict:
             location = finding.location
             key = (location.file_path, location.side, location.start_line, location.end_line,
                    _normalized(finding.category).casefold(), _normalized(finding.evidence))
-            if key not in unique or priorities[finding.severity] < priorities[unique[key].severity]:
+            rank = (finding.kind != "defect", priorities[finding.severity])
+            if key not in unique or rank < (unique[key].kind != "defect", priorities[unique[key].severity]):
                 unique[key] = finding
     findings = sorted(unique.values(), key=lambda f: (priorities[f.severity], f.location.file_path,
                       f.location.side, f.location.start_line, f.category))
@@ -212,7 +256,8 @@ def aggregate_node(state: dict) -> dict:
     status = "failed" if all_failed else "partial" if skipped or any(d.status != "done" for d in dimensions) else "done"
     result = ReviewResult(dimensions=dimensions, findings=findings, files_seen=len(parsed.files),
                           files_reviewed=0 if all_failed else sum(not f.skipped_reason for f in parsed.files),
-                          skipped=skipped, elapsed_ms=(perf_counter() - state["started_at"]) * 1000)
+                          skipped=skipped, elapsed_ms=(perf_counter() - state["started_at"]) * 1000,
+                          context_sources=state.get('context_sources', []))
     error = None
     if all_failed:
         codes = {d.error.code for d in dimensions}
@@ -223,16 +268,20 @@ def aggregate_node(state: dict) -> dict:
     if all_failed:
         content = "代码审查失败：三个维度均未完成，不能据此判断代码是否存在问题。"
     elif findings:
-        parts = [f"代码审查{'部分完成' if status == 'partial' else '完成'}，发现 {len(findings)} 项可定位问题（仅基于Diff）。"]
+        defects = sum(f.kind == "defect" for f in findings)
+        parts = [f"代码审查{'部分完成' if status == 'partial' else '完成'}：{defects} 项缺陷/风险，"
+                 f"{len(findings) - defects} 项改进建议（定位仅限Diff，非运行验证）。"]
         for finding in findings:
             loc = finding.location
-            parts.append(f"- [{finding.severity}] {loc.file_path}:{loc.start_line}-{loc.end_line} ({loc.side}) {finding.category}\n"
+            label = "缺陷/风险" if finding.kind == "defect" else "改进建议"
+            parts.append(f"- [{label}/{finding.severity}] {loc.file_path}:{loc.start_line}-{loc.end_line} ({loc.side}) {finding.category}\n"
                          f"  条件：{finding.condition}\n  证据：{finding.evidence}\n  建议：{finding.suggestion}")
         content = "\n".join(parts)
     elif status == "done":
         content = "三个维度已完成本次Diff审查，未发现有可靠证据支持的问题；这不保证代码没有缺陷。"
     else:
         content = "代码审查部分完成，当前没有可核实的问题条目；失败维度或未覆盖内容不能视为检查通过。"
-    response = ReviewResponse(status=status, content=content, data=result, warnings=warnings, error=error)
+    response = ReviewResponse(status=status, content=content, data=result, warnings=warnings, error=error,
+        public_knowledge=state.get('public_knowledge',{}).get('references',[]))
     return {"status": status, "result": response.model_dump(mode="json"),
             "error": error.model_dump(mode="json") if error else None, "warnings": warnings}

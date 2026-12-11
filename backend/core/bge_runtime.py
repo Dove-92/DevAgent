@@ -1,4 +1,4 @@
-"""EduAgent's lazy process singleton, with local-only paths and dtype compatibility."""
+"""Process-scoped lazy BGE model singleton with local-only paths and dtype compatibility."""
 import math
 import os
 from pathlib import Path

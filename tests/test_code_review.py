@@ -23,7 +23,7 @@ EVIDENCE = 'return connection.execute(f"SELECT id FROM users WHERE name = \'{use
 
 
 def finding(**updates):
-    return {"category": "sql_injection", "severity": "high", "location": {"kind": "diff", "patch_hash": HASH,
+    return {"kind": "defect", "category": "sql_injection", "severity": "high", "location": {"kind": "diff", "patch_hash": HASH,
             "file_path": "app/users.py", "side": "RIGHT", "start_line": 2, "end_line": 2},
             "condition": "Untrusted username contains SQL syntax.", "evidence": EVIDENCE,
             "suggestion": "Use bound parameters.", **updates}

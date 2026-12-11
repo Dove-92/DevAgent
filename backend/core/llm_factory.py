@@ -1,4 +1,4 @@
-"""EduAgent factory/cache/structured-output pattern with owned, lazy HTTP clients."""
+"""Lazy LLM factory with structured output and owned HTTP clients."""
 
 import hashlib
 from threading import RLock

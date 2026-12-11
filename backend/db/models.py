@@ -35,12 +35,15 @@ class Repository(Base):
         UniqueConstraint("owner_id", "alias", name="uq_repositories_owner_alias"),
         CheckConstraint("index_status IN ('not_indexed','indexing','ready','failed')", name="ck_repositories_index_status"),
         CheckConstraint("index_status <> 'ready' OR (indexed_commit IS NOT NULL AND length(indexed_commit) > 0)", name="ck_repositories_ready_commit"),
+        CheckConstraint("jsonb_typeof(source_metadata) = 'object'", name="ck_repositories_source_metadata"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     owner_id: Mapped[UUID] = mapped_column(ForeignKey("public.users.id", name="fk_repositories_owner", ondelete="RESTRICT"))
     alias: Mapped[str] = mapped_column(String(80))
     root_path: Mapped[str] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    source_metadata: Mapped[dict] = mapped_column(JSONB, default=dict, server_default=text("'{}'::jsonb"))
     index_status: Mapped[str] = mapped_column(Text, server_default=text("'not_indexed'"))
     indexed_commit: Mapped[str | None] = mapped_column(String(64))
     indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

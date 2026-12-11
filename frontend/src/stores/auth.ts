@@ -1,4 +1,4 @@
-// EduAgent reactive Pinia token/user persistence; no education roles or tenants.
+// Persist the authenticated user's token and profile through Pinia.
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 export const useAuthStore = defineStore('auth', () => {

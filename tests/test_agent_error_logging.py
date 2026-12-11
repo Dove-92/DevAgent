@@ -13,14 +13,28 @@ from backend.agents.test_gen import graph as test_gen
 from backend.agents.test_gen.state import TestGenInput as GenInput
 from backend.agents.bug_locator import graph as bug_locator
 from backend.agents.bug_locator.state import BugLocatorInput
+from backend.agents.code_review import graph as code_review
+from backend.agents.code_review.state import ReviewInput
+from backend.agents.repo_qa import graph as repo_qa
+from backend.agents.repo_qa.state import RepoQAInput
 from backend.core.exceptions import DevAgentBaseError
 from backend.core.logger import SensitiveFormatter, request_id_context
 
 
-@pytest.fixture(params=['test_gen','bug_locator'])
-def agent(request):
+@pytest.fixture(params=['test_gen','bug_locator','code_review','repo_qa'])
+def agent(request,legacy_snapshot_catalog):
     context=ExecutionContext(user_id=uuid4(),session_id=uuid4(),request_id=uuid4())
     common={'repo_id':uuid4(),'session_id':context.session_id}
+    if request.param in ('code_review', 'repo_qa'):
+        review = request.param == 'code_review'
+        return SimpleNamespace(module=code_review if review else repo_qa,
+            builder='build_review_graph' if review else 'build_repo_qa_graph',
+            runner=code_review.run_review if review else repo_qa.run_repo_qa,
+            request=ReviewInput(**common, patch='test boundary') if review else RepoQAInput(**common, question='test boundary'),
+            context=context, codes={'domain':'DEVAGENT_ERROR',
+                'validation':'INVALID_INPUT' if review else 'INVALID_INPUT_OR_OUTPUT',
+                'timeout':'REVIEW_FAILED' if review else 'REPO_QA_FAILED',
+                'unexpected':'REVIEW_FAILED' if review else 'REPO_QA_FAILED'})
     if request.param=='test_gen':
         return SimpleNamespace(module=test_gen,builder='build_test_gen_graph',runner=test_gen.run_test_gen,
             request=GenInput(**common,commit='a'*40,path='sample.py',expected_behavior='return input'),context=context,

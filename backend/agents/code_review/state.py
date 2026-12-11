@@ -1,4 +1,4 @@
-"""Resume state/DimensionScore organization, adapted to evidence-based review."""
+"""State and per-dimension result contracts for evidence-based review."""
 
 from typing import Annotated, Literal, NotRequired
 from uuid import UUID
@@ -7,7 +7,7 @@ from pydantic import Field, JsonValue, StringConstraints, field_validator, model
 
 from backend.agents.contracts import (
     AgentError, AgentResponse, AgentState, ContractModel, Count, DiffSourceRef,
-    Milliseconds, RelativePath, Text,
+    CommitSHA, Milliseconds, RelativePath, SourceRef, Text,
 )
 
 Dimension = Literal["defects", "security", "style"]
@@ -18,6 +18,7 @@ class ReviewInput(ContractModel):
     repo_id: UUID | None = None
     session_id: UUID | None = None
     patch: Text | None = Field(default=None, repr=False)
+    context_commit: CommitSHA | None = None
     base: Annotated[str, StringConstraints(min_length=1, max_length=200)] | None = None
     head: Annotated[str, StringConstraints(min_length=1, max_length=200)] | None = None
 
@@ -37,6 +38,8 @@ class ReviewInput(ContractModel):
 
     @model_validator(mode="after")
     def exactly_one_source(self):
+        if self.context_commit is not None and (self.patch is None or self.repo_id is None):
+            raise ValueError("Source context requires a patch, repository and fixed context_commit.")
         if self.patch is not None:
             if self.base is not None or self.head is not None:
                 raise ValueError("Choose patch or base/head, not both.")
@@ -46,6 +49,7 @@ class ReviewInput(ContractModel):
 
 
 class Finding(ContractModel):
+    kind: Literal["defect", "suggestion"] = "defect"  # Historical reports remain readable.
     category: Text
     severity: Literal["critical", "high", "medium", "low"]
     location: DiffSourceRef
@@ -83,6 +87,7 @@ class ReviewResult(ContractModel):
     files_reviewed: Count
     skipped: list[SkippedFile] = Field(default_factory=list)
     elapsed_ms: Milliseconds
+    context_sources: list[SourceRef] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="after")
     def complete_dimension_slots(self):
@@ -111,3 +116,4 @@ class ReviewState(AgentState):
     parsed_diff: NotRequired[dict[str, JsonValue]]
     context_blocks: NotRequired[list[dict[str, JsonValue]]]
     dimension_results: NotRequired[list[dict[str, JsonValue]]]
+    context_sources: NotRequired[list[dict[str, JsonValue]]]

@@ -37,9 +37,12 @@ async def run_test_gen(request: TestGenInput, *, context: ExecutionContext) -> T
         request = TestGenInput.model_validate(request.model_dump())
         if request.session_id is not None and request.session_id != context.session_id:
             return _failed("INVALID_INPUT", "Request session does not match trusted context.")
+        import asyncio
+        from backend.core.dynamic_source import agent_snapshot,scope_warnings
+        scope=await asyncio.to_thread(agent_snapshot,request,context,'test_gen')
         state = {"input": request.model_dump(mode="json"), "messages": [], "request_id": str(context.request_id),
-                 "task_type": "test_gen", "status": "processing", "warnings": [], "error": None,
-                 "result": None, "tests_valid": False}
+                 "task_type": "test_gen", "status": "processing", "warnings": scope_warnings(scope), "error": None,
+                 "result": None, "tests_valid": False,"repository_scope":scope}
         with request_id_context(str(context.request_id)):
             output = await build_test_gen_graph().ainvoke(state, context=context)
         return TestGenResponse.model_validate(output["result"])
@@ -47,7 +50,7 @@ async def run_test_gen(request: TestGenInput, *, context: ExecutionContext) -> T
         with request_id_context(str(context.request_id)):
             logger.error("test_gen.failed", error_type=type(exc).__name__, error_code=exc.code,
                          error=exc, exc_info=True)
-        return _failed(exc.code, "Test Gen could not complete; check repository/model/runner configuration.", exc.retryable)
+        return _failed(exc.code, str(exc) if exc.code in ('REPOSITORY_ASSESSMENT_REQUIRED','GITHUB_COMMIT_MISMATCH','TARGET_UNSUPPORTED') else "Test Gen could not complete; check repository/model/runner configuration.", exc.retryable)
     except (ValidationError, TimeoutError) as exc:
         with request_id_context(str(context.request_id)):
             logger.error("test_gen.failed", error_type=type(exc).__name__,

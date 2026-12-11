@@ -1,8 +1,25 @@
 """Shared stage sampling extracted from the real GPU probe; no eager torch import."""
 from contextlib import contextmanager
+import asyncio
 import threading
 import time
 import psutil
+
+
+async def prepare_llm(factory):
+    """Keep cold imports off the loop; finish setup before lifespan closes clients."""
+    job = asyncio.create_task(asyncio.to_thread(factory))
+    try:
+        return await asyncio.shield(job)
+    except asyncio.CancelledError:
+        # Cancelling to_thread does not stop its thread. Do not let initialization
+        # create HTTP clients after the application's cleanup has already run.
+        try:
+            await asyncio.shield(job)
+        except Exception as exc:
+            from backend.core.logger import get_logger
+            get_logger(__name__).error("llm.cancelled_setup_failed", error=exc, exc_info=True)
+        raise
 
 
 @contextmanager

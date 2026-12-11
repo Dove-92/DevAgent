@@ -106,7 +106,7 @@ def retrieval_setup(tmp_path, monkeypatch):
     class Catalog:
         settings = SimpleNamespace(repo_allowed_roots=[tmp_path/"repos"], rag_relevance_threshold=.75)
         @contextmanager
-        def locked(self, *a): yield SimpleNamespace(record=record)
+        def read_locked(self, *a): yield SimpleNamespace(record=record)
         def close(self): flags.append("catalog_closed")
     class Store:
         def hybrid_search(self, *a): flags.append("search"); return [chunks[0]]
@@ -179,7 +179,7 @@ def test_frame_anchor_requires_full_source_identity_not_only_content_hash():
 
 
 @pytest.fixture
-def graph_setup(monkeypatch):
+def graph_setup(monkeypatch,legacy_snapshot_catalog):
     context = ExecutionContext(user_id=uuid4(),session_id=uuid4(),request_id=uuid4())
     request = BugInput(repo_id=REPO,session_id=context.session_id,commit=COMMIT,traceback="KeyError: key")
     prepared={"resolved_commit":COMMIT,"commit_source":"provided","head_snapshot":COMMIT,"frames":[],"limitations":[],

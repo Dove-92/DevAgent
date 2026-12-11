@@ -108,7 +108,7 @@ def test_untrusted_container_policy_rejected_before_start(tmp_path, field, value
 
 
 @pytest.fixture
-def graph_setup(monkeypatch):
+def graph_setup(monkeypatch,legacy_snapshot_catalog):
     context = ExecutionContext(user_id=uuid4(), session_id=uuid4(), request_id=uuid4())
     request = GenInput(repo_id=uuid4(), commit="a"*40, path="sample.py", expected_behavior="identity", session_id=context.session_id)
     reply = SimpleNamespace(value={"scenarios": SCENARIOS, "generated_code": CODE})

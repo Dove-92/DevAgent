@@ -14,6 +14,8 @@ async def call_mcp_tool(tool_name, arguments, *, settings=None, httpx_client_fac
     if tool_name not in TOOLS:
         raise ValueError('Unknown local tool.')
     arguments = TOOLS[tool_name].model_validate(arguments).model_dump(mode='json')
+    if context is None:
+        raise ValueError('Trusted execution context is required.')
     settings = settings or get_settings()
     headers = {'Authorization': 'Bearer ' + settings.mcp_api_key.get_secret_value()}
     if context is not None:

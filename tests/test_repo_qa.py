@@ -18,7 +18,7 @@ CHUNK = make_chunk(REPO, COMMIT, "accounts.py", "AccountStore.create", 1, 1, "ra
 
 
 @pytest.fixture
-def setup(monkeypatch):
+def setup(monkeypatch,legacy_snapshot_catalog):
     prepared = {"resolved_commit": COMMIT, "ranked_chunks": [], "context_text": "[来源1] accounts.py\n"+CHUNK.content,
                 "selected_sources": [CHUNK.source.model_dump(mode="json")], "evidence_status": "sufficient", "warnings": [],
                 "retrieval_metadata": {"commit": COMMIT, "candidates": 2, "reranked": 1, "top_score": .9, "elapsed_ms": 1}}

@@ -1,7 +1,5 @@
-"""Create the independent code collection. Existing collections are never replaced.
+"""Create DevAgent's code collection without replacing an existing collection.
 
-Adapted from EduAgent/scripts/init_milvus.py: retain dense/sparse index recipes,
-replace educational metadata, and remove reset/drop and automatic load behavior.
 Run from the project root: python -m scripts.init_milvus
 """
 

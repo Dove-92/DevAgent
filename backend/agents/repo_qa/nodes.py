@@ -18,7 +18,7 @@ from backend.config import get_settings
 from backend.core.code_loader import verify_chunk
 from backend.core.knowledge_base import BGEMEmbedder, KnowledgeBaseClient, MODEL_LOCK
 from backend.core.resources import logged_phase
-from backend.core.repo_access import GitRepository, RepositoryCatalog, allowed_file, failure
+from backend.core.repo_access import GitRepository, source_repository, RepositoryCatalog, allowed_file, failure
 from backend.core.reranker import BGEReranker
 from backend.core.source_context import assemble_context
 from pydantic import TypeAdapter
@@ -55,10 +55,15 @@ def prepare_retrieval(request: RepoQAInput, context: ExecutionContext, tool_sour
 def _prepare_retrieval_locked(request: RepoQAInput, context: ExecutionContext, tool_sources=()):
     catalog, kb = get_catalog(), None
     try:
-        with catalog.locked(request.repo_id, context.user_id) as session:
+        with catalog.read_locked(request.repo_id, context.user_id) as session:
+            from backend.core.dynamic_source import approved_snapshot,direct_qa_context
+            metadata=approved_snapshot(session.record,context,request.commit)
+            if metadata and (session.record.index_status!='ready' or session.record.indexed_commit!=metadata.fetched_commit):
+                paths,symbols=extract_query_hints(request.question)
+                return direct_qa_context(request,context,session,catalog,paths,symbols,tool_sources)
             if session.record.index_status != "ready" or not session.record.indexed_commit:
                 raise failure("INDEX_NOT_READY", "Index the registered repository before querying.")
-            git = GitRepository(Path(session.record.root_path), catalog.settings.repo_allowed_roots)
+            git = source_repository(session.record,catalog.settings,request.commit,legacy_git=GitRepository)
             commit = session.record.indexed_commit
             git.ensure_unchanged(commit)
             started = perf_counter()
@@ -137,6 +142,8 @@ def _prepare_retrieval_locked(request: RepoQAInput, context: ExecutionContext, t
 
 async def retrieve_node(state, runtime: Runtime[ExecutionContext]):
     request = RepoQAInput.model_validate(state['input'])
+    from backend.agents.contracts import historical_query
+    request = request.model_copy(update={'question': historical_query(request.question, runtime.context)})
     hints = []
     if runtime.context.use_mcp:
         paths, symbols = extract_query_hints(request.question)
@@ -144,11 +151,13 @@ async def retrieve_node(state, runtime: Runtime[ExecutionContext]):
             def fixed_commit():
                 catalog = get_catalog()
                 try:
-                    with catalog.locked(request.repo_id, runtime.context.user_id) as session:
-                        commit = session.record.indexed_commit
-                        if session.record.index_status != 'ready' or not commit:
+                    with catalog.read_locked(request.repo_id, runtime.context.user_id) as session:
+                        from backend.core.dynamic_source import approved_snapshot
+                        metadata=approved_snapshot(session.record,runtime.context,request.commit)
+                        commit = metadata.fetched_commit if metadata else session.record.indexed_commit
+                        if not metadata and (session.record.index_status != 'ready' or not commit):
                             raise failure('INDEX_NOT_READY', 'Index the repository first.')
-                        GitRepository(Path(session.record.root_path), catalog.settings.repo_allowed_roots).ensure_unchanged(commit)
+                        source_repository(session.record,catalog.settings,request.commit,legacy_git=GitRepository).ensure_unchanged(commit)
                         return commit
                 finally:
                     catalog.close()
@@ -163,6 +172,7 @@ async def retrieve_node(state, runtime: Runtime[ExecutionContext]):
     if runtime.context.use_mcp:
         from backend.mcp.agent_tools import verify_sources
         await verify_sources(result['selected_sources'], context=runtime.context, agent_type='repo_qa')
+    result['warnings']=[*state.get('warnings',[]),*result.get('warnings',[])]
     return result
 
 
@@ -180,20 +190,27 @@ def get_answer_model():
     return get_structured_llm("repo_qa", AnswerDraft)
 
 
-async def generate_answer_node(state):
+async def generate_answer_node(state, runtime: Runtime[ExecutionContext] = None):
     from backend.core.retry import is_retryable
-    messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=question_prompt(state["input"]["question"], state["context_text"]))]
+    from backend.agents.contracts import historical_messages
+    from backend.core.public_knowledge import prepare_public_knowledge, reference_messages
+    from backend.core.dynamic_source import scope_messages
+    knowledge=await prepare_public_knowledge('repo_qa',state['input']['question'],state['context_text'])
+    public_update={'public_knowledge':knowledge,'warnings':[*state.get('warnings',[]),*knowledge['warnings']]}
+    messages = [SystemMessage(content=SYSTEM_PROMPT), *scope_messages(state), *reference_messages(knowledge), *historical_messages(runtime.context if runtime else None),
+                HumanMessage(content=question_prompt(state["input"]["question"], state["context_text"]))]
     for attempt in range(2):
         try:
             with logged_phase("answer_generation", state.get("request_id", "-")):
-                model = get_answer_model()
+                from backend.core.resources import prepare_llm
+                model = await prepare_llm(get_answer_model)
                 async with asyncio.timeout(get_settings().llm_timeout_seconds):
                     raw = await model.ainvoke(messages)
             draft = AnswerDraft.model_validate(raw.model_dump() if hasattr(raw, "model_dump") else raw)
             if not draft.sufficient:
-                return {"evidence_status": "insufficient", "answer_draft": None}
+                return {"evidence_status": "insufficient", "answer_draft": None, **public_update}
             validate_citations(draft, state["selected_sources"])
-            return {"answer_draft": draft.model_dump(mode="json")}
+            return {"answer_draft": draft.model_dump(mode="json"), **public_update}
         except Exception as exc:
             if attempt == 0 and (is_retryable(exc) or getattr(exc, "code", None) == "INVALID_CITATION"):
                 messages.append(HumanMessage(content="上次输出不符合结构或引用要求；请严格使用给定来源编号，无法回答就sufficient=false。"))
@@ -209,10 +226,16 @@ def insufficient_node(state):
 def validate_snapshot(request, context, commit):
     catalog = get_catalog()
     try:
-        with catalog.locked(request.repo_id, context.user_id) as session:
+        with catalog.read_locked(request.repo_id, context.user_id) as session:
+            from backend.core.dynamic_source import approved_snapshot
+            metadata=approved_snapshot(session.record,context,commit)
+            if metadata:
+                if metadata.fetched_commit!=commit:raise failure('INDEX_CHANGED','The registered snapshot changed.')
+                source_repository(session.record,catalog.settings,commit,legacy_git=GitRepository).ensure_unchanged(commit)
+                return
             if session.record.index_status != "ready" or session.record.indexed_commit != commit:
                 raise failure("INDEX_CHANGED", "The index changed during answer generation; retry after indexing.")
-            GitRepository(Path(session.record.root_path), catalog.settings.repo_allowed_roots).ensure_unchanged(commit)
+            source_repository(session.record,catalog.settings,request.commit,legacy_git=GitRepository).ensure_unchanged(commit)
     finally:
         catalog.close()
 
@@ -230,5 +253,6 @@ async def finish_node(state, runtime: Runtime[ExecutionContext]):
         answer = re.sub(r"\[来源(\d+)\]", lambda match: f"[来源{numbers[int(match[1])]}]", draft.answer)
     result = QAResult(answer=answer, sources=sources, retrieval=RetrievalMetadata.model_validate(state["retrieval_metadata"]),
                       evidence_status=state["evidence_status"])
-    response = RepoQAResponse(status="done" if sources else "partial", content=answer, data=result, warnings=state["warnings"])
+    response = RepoQAResponse(status="done" if sources else "partial", content=answer, data=result, warnings=state["warnings"],
+        public_knowledge=state.get('public_knowledge',{}).get('references',[]))
     return {"result": response.model_dump(mode="json"), "status": response.status}

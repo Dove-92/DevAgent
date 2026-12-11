@@ -1,4 +1,4 @@
-// Reuse EduAgent's Vue + Pinia + Element Plus assembly.
+// Assemble the Vue application, stores, UI components, and global styles.
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'

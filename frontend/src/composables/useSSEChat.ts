@@ -1,4 +1,4 @@
-// EduAgent fetch + Bearer + TextDecoder flow, adapted to report events and packet boundaries.
+// Fetch authenticated SSE events and decode packets across network chunk boundaries.
 import { ref, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import router from '@/router'
@@ -18,7 +18,7 @@ export function useSSEChat() {
       const auth = useAuthStore()
       const response = await fetch(`${apiBase}/reports/${encodeURIComponent(id)}/events`, { headers: { Authorization: `Bearer ${auth.token}` }, signal: current.signal })
       if (response.status === 401) { auth.logout(); void router.replace('/login'); throw Error('登录已失效') }
-      if (!response.ok || !response.body) throw Error(`实时连接失败（${response.status}）`)
+      if (!response.ok || !response.body) throw Object.assign(Error(`实时连接失败（${response.status}）`), { status: response.status })
       reader = response.body.getReader()
       const decoder = new TextDecoder()
       const parser = new SSEParser(event => {

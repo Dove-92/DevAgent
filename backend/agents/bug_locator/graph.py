@@ -1,4 +1,4 @@
-"""Interview-style context/conditional report flow, without education state or master."""
+"""Conditional report flow for traceback-based diagnosis."""
 
 from functools import lru_cache
 from pydantic import ValidationError
@@ -45,8 +45,11 @@ async def run_bug_locator(request: BugLocatorInput, *, context: ExecutionContext
         request = BugLocatorInput.model_validate(request.model_dump())
         if request.session_id is not None and request.session_id != context.session_id:
             return _failed("INVALID_INPUT", "Request session does not match trusted context.")
+        import asyncio
+        from backend.core.dynamic_source import agent_snapshot,scope_warnings
+        scope=await asyncio.to_thread(agent_snapshot,request,context,'bug_locator')
         state = {"input": request.model_dump(mode="json"), "messages": [], "request_id": str(context.request_id),
-                 "task_type": "bug_locator", "status": "processing", "warnings": [], "result": None, "error": None}
+                 "task_type": "bug_locator", "status": "processing", "warnings": scope_warnings(scope), "result": None, "error": None,"repository_scope":scope}
         with request_id_context(str(context.request_id)):
             output = await build_bug_locator_graph().ainvoke(state, context=context)
         return BugLocatorResponse.model_validate(output["result"])
@@ -54,7 +57,7 @@ async def run_bug_locator(request: BugLocatorInput, *, context: ExecutionContext
         with request_id_context(str(context.request_id)):
             logger.error("bug_locator.failed", error_type=type(exc).__name__, error_code=exc.code,
                          error=exc, exc_info=True)
-        return _failed(exc.code, "Bug diagnosis failed; check repository/index/model availability.", exc.retryable)
+        return _failed(exc.code, str(exc) if exc.code in ('REPOSITORY_ASSESSMENT_REQUIRED','GITHUB_COMMIT_MISMATCH') else "Bug diagnosis failed; check repository/index/model availability.", exc.retryable)
     except ValidationError as exc:
         with request_id_context(str(context.request_id)):
             logger.error("bug_locator.failed", error_type=type(exc).__name__, error_code="INVALID_INPUT_OR_OUTPUT",

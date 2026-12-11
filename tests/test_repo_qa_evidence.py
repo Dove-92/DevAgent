@@ -74,7 +74,7 @@ def test_context_pins_definition_and_helper_without_changing_default_other_agent
 
 
 @pytest.mark.asyncio
-async def test_model_can_still_refuse_after_structural_evidence_passes(monkeypatch):
+async def test_model_can_still_refuse_after_structural_evidence_passes(monkeypatch,legacy_snapshot_catalog):
     from backend.agents.repo_qa import nodes
     from backend.agents.repo_qa.graph import run_repo_qa
     from backend.agents.repo_qa.state import RepoQAInput

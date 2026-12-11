@@ -26,7 +26,7 @@ class MemoryStore:
         self.recovered += 1
 
     async def create(self, request, user_id, report_id):
-        self.rows[report_id] = dict(report_id=str(report_id), owner=user_id, status='processing',
+        self.rows[report_id] = dict(report_id=str(report_id), session_id=str(request.session_id), owner=user_id, status='processing',
                                    input=reports.safe_json(request.model_dump(mode='json')), result=None, error=None)
 
     async def get(self, report_id, user_id):
@@ -37,6 +37,29 @@ class MemoryStore:
 
     async def list(self, user_id, limit, offset):
         return [await self.get(key, user_id) for key, row in self.rows.items() if row['owner'] == user_id][offset:offset+limit]
+
+    async def history_candidates(self, user_id, session_id, exclude_report_id, task_type=None):
+        items = []
+        for identity, row in reversed(list(self.rows.items())):
+            actual = (row.get('result') or {}).get('task_type')
+            if (identity == exclude_report_id or row['owner'] != user_id or row['session_id'] != str(session_id)
+                    or row['status'] == 'processing' or actual not in ('code_review', 'repo_qa', 'test_gen', 'bug_locator')
+                    or task_type and actual != task_type):
+                continue
+            items.append({'report_id': str(identity), 'task_type': actual, 'status': row['status'],
+                          'message': row['input'].get('message'), 'paths': []})
+        return {'items': items[:20], 'has_more': len(items) > 20}
+
+    async def get_history(self, report_id, user_id, session_id, exclude_report_id):
+        row = await self.get(report_id, user_id)
+        if (row['session_id'] != str(session_id) or report_id == exclude_report_id or row['status'] == 'processing'):
+            raise HTTPException(404)
+        return row
+
+    async def prepare_agent_input(self, report_id, user_id, session_id, task_type, payload):
+        row = self.rows[report_id]
+        assert row['owner'] == user_id and row['session_id'] == str(session_id) and row['status'] == 'processing'
+        row['input'] = {**row['input'], 'submitted': row['input'], 'payload': payload, 'repo_id': payload.get('repo_id')}
 
     async def finish(self, report_id, user_id, status, result=None, code=None, message=None):
         if self.fail_finish:
@@ -74,6 +97,72 @@ def http_app(config):
 async def wait_tasks(service):
     if service.tasks:
         await asyncio.gather(*list(service.tasks))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('code', ['WORKCOPY_COMMIT_MISMATCH', 'WORKCOPY_SAVE_INCOMPLETE', 'REPOSITORY_ASSESSMENT_REQUIRED'])
+async def test_workcopy_submission_rejects_unusable_version_without_scheduling(http_app, monkeypatch, code):
+    from backend.core.repo_errors import failure
+    app, service, store, config = http_app
+    async def denied(*args):
+        raise failure(code, '指定正式版本尚不可执行，请核对后重试。')
+    monkeypatch.setattr(store, 'create', denied)
+    owner = uuid4()
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+        response = await client.post('/api/v1/unified/chat',
+            headers={'Authorization': 'Bearer '+create_access_token(owner, config)},
+            json={'session_id': str(uuid4()), 'task_type': 'repo_qa', 'repo_id': str(uuid4()),
+                  'payload': {'question': 'Explain this source'}})
+    assert response.status_code == 409
+    assert response.json()['error']['code'] == code
+    assert not service.tasks and not store.rows
+
+
+@pytest.mark.asyncio
+async def test_same_session_followups_http_sse_and_other_jwt_isolation(http_app, monkeypatch):
+    """Actual JWT/API/service/master; in-memory persistence and model substitutes."""
+    from backend.core import orchestrator as master
+    from tests.test_orchestrator import install_agents
+    app, service, store, config = http_app
+    calls, replies = [], []
+    install_agents(monkeypatch, calls)
+    class Router:
+        async def ainvoke(self, messages):
+            return {'task_type': 'general', 'reason': 'previous review', 'needs_history': True}
+    class Reply:
+        async def ainvoke(self, messages):
+            replies.append(messages)
+            return master.AIMessage(content='历史审查的问题位于 login.py:12。')
+    monkeypatch.setattr(master, '_intent_model', Router)
+    monkeypatch.setattr(master, '_reply_model', Reply)
+    owner, other, session = uuid4(), uuid4(), uuid4()
+    headers = {'Authorization': 'Bearer ' + create_access_token(owner, config)}
+    other_headers = {'Authorization': 'Bearer ' + create_access_token(other, config)}
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test') as client:
+        for index, question in enumerate(('审查登录模块', '请解释上一句话的含义', '再说明一下')):
+            body = {'session_id': str(session), 'message': question,
+                    'task_type': 'code_review' if index == 0 else 'auto',
+                    'payload': {'patch': 'diff'} if index == 0 else {}}
+            submitted = await client.post('/api/v1/unified/chat', json=body, headers=headers)
+            assert submitted.status_code == 202
+            urls = submitted.json()
+            await wait_tasks(service)
+            report = (await client.get(urls['result_url'], headers=headers)).json()
+            assert report['session_id'] == str(session) and report['status'] == 'done'
+            assert report['result']['agent_executed'] is (index == 0)
+            # A reconnect reads the saved terminal report; it does not execute another turn.
+            for _ in range(2):
+                stream = await client.get(urls['events_url'], headers=headers)
+                assert 'event: done' in stream.text
+            assert (await client.get(urls['result_url'], headers=other_headers)).status_code == 404
+            assert (await client.get(urls['events_url'], headers=other_headers)).status_code == 404
+        assert len(calls) == 1 and len(replies) == 2
+        assert (await client.get('/api/v1/reports', headers=other_headers)).json()['items'] == []
+        isolated = await client.post('/api/v1/unified/chat', headers=other_headers,
+                                    json={'session_id': str(session), 'message': '刚才的问题是什么？'})
+        await wait_tasks(service)
+        report = (await client.get(isolated.json()['result_url'], headers=other_headers)).json()
+        assert report['result']['route_reason'] == 'history_unavailable' and len(replies) == 2
 
 
 @pytest.mark.asyncio

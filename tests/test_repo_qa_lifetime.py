@@ -1,4 +1,4 @@
-"""EduAgent-style cached model reuse, serialized retrieval and shutdown cleanup."""
+"""Cached model reuse, serialized retrieval, and shutdown cleanup."""
 from contextlib import contextmanager
 from concurrent.futures import ThreadPoolExecutor
 import io
@@ -51,7 +51,7 @@ def runtime(monkeypatch,tmp_path):
     @contextmanager
     def locked(*args):yield SimpleNamespace(record=record)
     catalog=SimpleNamespace(settings=SimpleNamespace(repo_allowed_roots=[tmp_path],rag_relevance_threshold=.75),
-        locked=locked,close=lambda:events.append('catalog_closed'))
+        read_locked=locked,close=lambda:events.append('catalog_closed'))
     class Store:
         def hybrid_search(self,*args):check('hybrid');return [chunk]
         def exact_candidates(self,*args,**kw):return [chunk]

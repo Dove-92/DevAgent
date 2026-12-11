@@ -1,4 +1,4 @@
-"""EduAgent FastMCP registration/gateway adapted to existing local core functions."""
+"""FastMCP registration and gateway for DevAgent's local developer tools."""
 import asyncio
 import hmac
 import json
@@ -18,8 +18,8 @@ from backend.agents.contracts import CommitSHA, ContractModel, ExecutionContext,
 from backend.agents.test_gen.state import ExecutionResult
 from backend.core.code_loader import chunk_source, make_chunk
 from backend.core.exceptions import DevAgentBaseError
-from backend.core.repo_access import GitRepository, RepositoryCatalog, failure
-from backend.db.models import Report, User
+from backend.core.repo_access import GitRepository, source_repository, RepositoryCatalog, failure
+from backend.db.models import Report, User, Repository
 
 
 class ReadFile(ContractModel):
@@ -72,7 +72,7 @@ class SearchResult(ContractModel):
 
 
 class MCPAuthMiddleware:
-    """Reuse EduAgent's body replay and constant-time key gate, without tenant injection."""
+    """Validate the MCP key in constant time and preserve request bodies for downstream handling."""
     def __init__(self, app, settings):
         self.app, self.settings = app, settings
 
@@ -117,6 +117,8 @@ class MCPAuthMiddleware:
             if not isinstance(payload, dict):
                 return await reject(400, 'INVALID_INPUT')
             if payload.get('method') == 'tools/call':
+                if caller is None:
+                    return await reject(403, 'CONTEXT_REQUIRED')
                 params = payload.get('params', {})
                 name = params.get('name') if isinstance(params, dict) else None
                 if name not in TOOLS:
@@ -143,8 +145,8 @@ class MCPAuthMiddleware:
 def read_local(settings, user_id, request):
     catalog = RepositoryCatalog(settings)
     try:
-        with catalog.locked(request.repo_id, user_id) as session:
-            git = GitRepository(Path(session.record.root_path), settings.repo_allowed_roots)
+        with catalog.read_locked(request.repo_id, user_id) as session:
+            git = source_repository(session.record,settings,request.commit,legacy_git=GitRepository)
             git.clean_head()
             files = git.files(request.commit)
             if request.path not in files:
@@ -168,8 +170,8 @@ def read_local(settings, user_id, request):
 def search_local(settings, user_id, request):
     catalog = RepositoryCatalog(settings)
     try:
-        with catalog.locked(request.repo_id, user_id) as session:
-            git = GitRepository(Path(session.record.root_path), settings.repo_allowed_roots)
+        with catalog.read_locked(request.repo_id, user_id) as session:
+            git = source_repository(session.record,settings,request.commit,legacy_git=GitRepository)
             git.clean_head()
             hits, total = [], 0
             for path, blob in git.files(request.commit).items():
@@ -199,15 +201,33 @@ def create_dev_tools_server(settings, database):
     mcp = FastMCP('DevAgent-LocalTools', stateless_http=True, json_response=True)
     runner_lock = asyncio.Lock()
 
-    async def identity():
+    async def identity(repo_id=None, commit=None):
+        caller = _caller.get()
+        if caller is None:
+            raise ToolError('CONTEXT_REQUIRED: a trusted execution context is required.')
+        context = caller[0]
         async with database().session() as db:
-            users = (await db.scalars(select(User.id).where(User.is_active.is_(True)).limit(2))).all()
-            if len(users) != 1:
-                raise ToolError('MCP_IDENTITY_UNAVAILABLE: initialize exactly one active demo user.')
-            caller = _caller.get()
-            if caller and caller[0].user_id != users[0]:
-                raise ToolError('CONTEXT_DENIED: trusted user does not match the MCP service identity.')
-            return users[0]
+            user_id = await db.scalar(select(User.id).where(User.id == context.user_id, User.is_active.is_(True)))
+            if user_id is None:
+                raise ToolError('CONTEXT_DENIED: current user is unavailable.')
+            conditions = [Report.id == context.request_id, Report.user_id == user_id,
+                          Report.session_id == context.session_id, Report.status == 'processing']
+            if repo_id is not None:
+                conditions.append(Report.repo_id == repo_id)
+            if await db.scalar(select(Report.id).where(*conditions)) is None:
+                raise ToolError('CONTEXT_DENIED: current report/session/repository does not match.')
+            if commit is not None:
+                saved = await db.scalar(select(Report.input).where(*conditions))
+                if isinstance(saved, dict) and saved.get('repository_snapshot'):
+                    from backend.agents.contracts import RepositorySnapshot
+                    binding = RepositorySnapshot.model_validate(saved['repository_snapshot'])
+                    if binding.repository_id != repo_id or binding.commit != commit:
+                        raise ToolError('CONTEXT_DENIED: tool Commit differs from the saved task snapshot.')
+                elif repo_id is not None:
+                    metadata = await db.scalar(select(Repository.source_metadata).where(Repository.id == repo_id))
+                    if isinstance(metadata, dict) and metadata.get('source_kind') == 'user_workcopy':
+                        raise ToolError('CONTEXT_DENIED: workcopy report has no trusted saved version.')
+            return user_id
 
     async def guarded(action):
         try:
@@ -225,7 +245,7 @@ def create_dev_tools_server(settings, database):
         """Read a bounded range of an authorized fixed Git commit; no host path access."""
         async def action():
             request = ReadFile(repo_id=repo_id, commit=commit, path=path, start_line=start_line, end_line=end_line)
-            return await asyncio.to_thread(read_local, settings(), await identity(), request)
+            return await asyncio.to_thread(read_local, settings(), await identity(request.repo_id, request.commit), request)
         return await guarded(action)
 
     @mcp.tool()
@@ -234,7 +254,7 @@ def create_dev_tools_server(settings, database):
         """Literal search of authorized committed Python/Markdown chunks with source locations."""
         async def action():
             request = SearchCode(repo_id=repo_id, commit=commit, query=query, path_prefix=path_prefix, limit=limit)
-            return await asyncio.to_thread(search_local, settings(), await identity(), request)
+            return await asyncio.to_thread(search_local, settings(), await identity(request.repo_id, request.commit), request)
         return await guarded(action)
 
     @mcp.tool()
@@ -251,7 +271,8 @@ def create_dev_tools_server(settings, database):
                         Report.user_id == user_id, Report.status == 'processing'))
                     if row is None:
                         raise ToolError('EXECUTION_DENIED: report is unavailable for execution.')
-                    context = ExecutionContext(user_id=user_id, session_id=row.session_id, request_id=row.id)
+                    context = ExecutionContext(user_id=user_id, session_id=row.session_id, request_id=row.id,
+                        repository_snapshot=row.input.get('repository_snapshot'))
                     caller = _caller.get()
                     if caller and (caller[1] != 'test_gen' or caller[0].request_id != row.id or caller[0].session_id != row.session_id):
                         raise ToolError('CONTEXT_DENIED: current test execution context does not match the report.')
@@ -267,6 +288,9 @@ def create_dev_tools_server(settings, database):
                     if target.session_id is not None and target.session_id != row.session_id:
                         raise ToolError('CONTEXT_DENIED: test session does not match the report.')
                     repository, commit = row.repo_id, target.commit
+                    if context.repository_snapshot and (context.repository_snapshot.repository_id != repository
+                            or context.repository_snapshot.commit != commit):
+                        raise ToolError('CONTEXT_DENIED: test version differs from the saved task snapshot.')
                 from backend.core.test_context import verified_artifact
                 from backend.core.test_runner import run_pytest as execute
                 def invoke(cancel):

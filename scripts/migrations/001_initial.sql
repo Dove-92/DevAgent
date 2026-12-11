@@ -1,5 +1,5 @@
 -- Initial DevAgent business schema. Immutable after application.
--- UUID defaults are application-side; no extensions or educational objects.
+-- UUID defaults are application-side; no database extensions are required.
 
 CREATE TABLE public.users (
 	id UUID NOT NULL, 

@@ -1,4 +1,4 @@
-"""Login/me flow migrated from EduAgent; single-user namespace, no registration."""
+"""Login and current-user endpoints; accounts are provisioned through the CLI."""
 
 from uuid import UUID
 

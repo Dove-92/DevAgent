@@ -1,4 +1,4 @@
-"""Lazy application sessions adapted from EduAgent/backend/dependencies.py."""
+"""Lazy application database-session creation and cleanup."""
 
 from contextlib import asynccontextmanager
 from functools import lru_cache

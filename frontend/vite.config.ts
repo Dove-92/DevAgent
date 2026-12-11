@@ -1,4 +1,4 @@
-// EduAgent Vite/Vue proxy and alias, using DevAgent's independent ports.
+// Vite/Vue proxy and alias for local DevAgent development.
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'

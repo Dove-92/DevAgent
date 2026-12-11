@@ -1,4 +1,4 @@
-"""Stdlib logging wrapper adapted from EduAgent/backend/core/logger.py."""
+"""Small standard-library logging wrapper for application modules."""
 
 import logging
 import re

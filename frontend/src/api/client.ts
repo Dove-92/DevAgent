@@ -19,7 +19,10 @@ export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (error.response?.status === 401) return '登录已失效，请重新登录。'
     if (error.response?.status === 429) return '当前任务已满，请等已有任务完成后再提交。'
-    return error.response?.data?.error?.message ?? '无法连接服务，请检查后端是否启动。'
+    if (error.response?.status === 404) return '报告或仓库不存在，或当前账号无权访问。'
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return '请求超时，不代表后台任务执行失败。'
+    if (!error.response) return '网络连接暂时异常，尚不能确认后台任务状态。'
+    return error.response?.data?.error?.message ?? `服务请求失败（${error.response.status}）。`
   }
   return error instanceof Error ? error.message : '操作失败，请稍后重试。'
 }

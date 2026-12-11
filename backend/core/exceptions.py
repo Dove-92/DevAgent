@@ -1,4 +1,4 @@
-"""Adapted from EduAgent/backend/core/exceptions.py; no education pipeline errors."""
+"""Application exceptions shared by API, persistence, repositories, and agents."""
 
 from typing import Any
 

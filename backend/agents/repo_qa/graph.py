@@ -38,9 +38,12 @@ async def run_repo_qa(request: RepoQAInput, *, context: ExecutionContext) -> Rep
         if request.session_id != context.session_id:
             return _failed("INVALID_INPUT", "Request session does not match trusted context.")
         from backend.core.logger import request_id_context
+        import asyncio
+        from backend.core.dynamic_source import agent_snapshot,scope_warnings
+        scope=await asyncio.to_thread(agent_snapshot,request,context,'repo_qa')
         state = {"input": request.model_dump(mode="json"), "messages": [], "request_id": str(context.request_id),
-                 "task_type": "repo_qa", "status": "processing", "result": None, "error": None, "warnings": [],
-                 "retrieval_metadata": {}, "selected_sources": [], "answer_draft": None}
+                 "task_type": "repo_qa", "status": "processing", "result": None, "error": None, "warnings": scope_warnings(scope),
+                 "retrieval_metadata": {}, "selected_sources": [], "answer_draft": None,"repository_scope":scope}
         with request_id_context(str(context.request_id)):
             output = await build_repo_qa_graph().ainvoke(state, context=context)
         return RepoQAResponse.model_validate(output["result"])
@@ -49,8 +52,11 @@ async def run_repo_qa(request: RepoQAInput, *, context: ExecutionContext) -> Rep
         with request_id_context(str(context.request_id)):
             get_logger(__name__).error("repo_qa.failed", error_type=type(exc).__name__,
                 error_code=exc.code, error=exc, exc_info=True)
-        return _failed(exc.code, "Repository QA could not be completed; check repository/index/model availability.", exc.retryable)
-    except ValidationError:
+        return _failed(exc.code, str(exc) if exc.code in ('REPOSITORY_ASSESSMENT_REQUIRED','GITHUB_COMMIT_MISMATCH') else "Repository QA could not be completed; check repository/index/model availability.", exc.retryable)
+    except ValidationError as exc:
+        from backend.core.logger import get_logger, request_id_context
+        with request_id_context(str(context.request_id)):
+            get_logger(__name__).error("repo_qa.failed", error=exc, exc_info=True)
         return _failed("INVALID_INPUT_OR_OUTPUT", "Input or generated output failed validation.")
     except Exception as exc:
         from backend.core.logger import get_logger, request_id_context

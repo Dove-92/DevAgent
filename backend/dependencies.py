@@ -1,4 +1,4 @@
-"""Authentication dependency adapted from EduAgent, with current-user DB checks."""
+"""Authentication dependencies with database-backed current-user checks."""
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer

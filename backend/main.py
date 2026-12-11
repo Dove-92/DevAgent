@@ -157,6 +157,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(DevAgentBaseError)
     async def domain_error(request: Request, exc: DevAgentBaseError):
+        from backend.core.repo_errors import RepositoryScopeRejected
+        if isinstance(exc, RepositoryScopeRejected):
+            return error_response(403, exc.code, str(exc))
         if isinstance(exc, (InvalidInputError, FileParseError)):
             return error_response(422, exc.code, "Request could not be processed.")
         status = 503 if isinstance(exc, (AgentUnavailableError, MissingConfigError, LLMAPIError, MilvusConnectionError)) else 500

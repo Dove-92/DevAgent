@@ -4,6 +4,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from uuid import UUID
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +54,7 @@ class Settings(BaseSettings):
     hf_hub_offline: bool = True
     transformers_offline: bool = True
     repo_allowed_roots: tuple[Path, ...] = (PROJECT_ROOT / "data" / "repositories",)
+    public_repository_ids: tuple[UUID, ...] = ()
     rag_relevance_threshold: float = Field(default=0.75, ge=0, le=1, allow_inf_nan=False)
 
     jwt_secret_key: SecretStr = Field(min_length=32)

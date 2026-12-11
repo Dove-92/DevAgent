@@ -1,5 +1,6 @@
 """Trace evidence first, existing code RAG for supporting context, ID-only diagnosis."""
 import asyncio
+import re
 import time
 from pathlib import Path
 from typing import Annotated
@@ -15,7 +16,7 @@ from backend.config import get_settings
 from backend.core.code_loader import chunk_source, verify_chunk
 from backend.core.knowledge_base import BGEMEmbedder, KnowledgeBaseClient, MODEL_LOCK
 from backend.core.logger import register_secrets
-from backend.core.repo_access import GitRepository, RepositoryCatalog, failure
+from backend.core.repo_access import GitRepository, source_repository, RepositoryCatalog, failure
 from backend.core.reranker import BGEReranker, RankedDocument
 from backend.core.source_context import assemble_context
 from backend.core.traceback_parser import parse_traceback, resolve_frame_path, sanitize_text
@@ -54,10 +55,15 @@ async def parse_node(state):
 def prepare_context(request, context, parsed):
     catalog, kb = get_catalog(), None
     try:
-        with catalog.locked(request.repo_id, context.user_id) as session:
-            git = GitRepository(Path(session.record.root_path), catalog.settings.repo_allowed_roots)
+        with catalog.read_locked(request.repo_id, context.user_id) as session:
+            from backend.core.dynamic_source import approved_snapshot
+            metadata=approved_snapshot(session.record,context,request.commit)
+            git = source_repository(session.record,catalog.settings,request.commit,legacy_git=GitRepository)
             head = git.clean_head()
             commit = request.commit or head
+            if metadata:
+                if commit!=metadata.fetched_commit:raise failure('GITHUB_COMMIT_MISMATCH','Incident Commit differs from the audited snapshot.')
+                git.ensure_unchanged(commit)
             limits = list(parsed["limitations"])
             if request.commit is None:
                 limits.append("COMMIT_FROM_HEAD: current HEAD is assumed, not proven to be the incident version.")
@@ -76,7 +82,12 @@ def prepare_context(request, context, parsed):
                 raise
             direct, source_cache, source_bytes = [], {}, 0
             for frame in reversed(parsed["frames"]):
-                path = resolve_frame_path(frame["path"], git.root, files)
+                frame_path=frame['path']
+                if metadata and frame_path.startswith('/workspace/'):
+                    # Fixed runner mount only; resolve against committed names, never host paths.
+                    frame_path=frame_path[len('/workspace/'):]
+                    limits.append('CONTAINER_SOURCE_PATH: 固定沙箱/workspace映射到本Commit源码；日志本身不是已确认产品缺陷。')
+                path = resolve_frame_path(frame_path, git.root, files)
                 if path is None:
                     limits.append("UNRESOLVED_FRAME: external, excluded, ambiguous or unmatched path; no host file was read.")
                     continue
@@ -112,13 +123,19 @@ def prepare_context(request, context, parsed):
                 limits.append("NO_MATCHING_FRAME: semantic similarity cannot override unresolved stack evidence.")
                 return result
             if session.record.index_status != "ready" or session.record.indexed_commit != commit:
+                if metadata:
+                    limits.append('DIRECT_SOURCE: 仓库未建索引，仅用实际Commit已核验的异常栈源码，不作语义召回。')
+                    result['retrieval']={'candidates':0,'reranked':0,'top_score':None,'direct_frames':len(direct)}
+                    return pack_context(result,direct,[]) if direct else result
                 limits.append("INDEX_NOT_READY_OR_VERSION_MISMATCH: use an existing index for the analyzed commit; no automatic reindex.")
                 return result
             result["index_checked"] = True
             kb = KnowledgeBaseClient()
             query = f"{parsed['exception']['type']} {parsed['exception']['message']} " + " ".join(f["function"] for f in parsed["frames"][-2:])
+            from backend.agents.contracts import historical_query
+            query = historical_query(query, context)
             with MODEL_LOCK:
-                # EduAgent-style process singletons; serialize use without unloading between calls.
+                # Serialize access to the process-scoped model without unloading it between calls.
                 embedder = None
                 phase_started = time.perf_counter()
                 try:
@@ -200,7 +217,7 @@ def get_diagnosis_model():
 
 
 def validate_diagnosis(draft, sources, repo_id, commit, frame_sources=()):
-    result, seen = [], set()
+    groups = {}
     canonical = [SourceRef.model_validate(s) for s in sources]
     frame_keys = {SourceRef.model_validate(s).model_dump_json() for s in frame_sources}
     for item in draft.candidates:
@@ -213,30 +230,66 @@ def validate_diagnosis(draft, sources, repo_id, commit, frame_sources=()):
             raise failure("INVALID_CITATION", "Candidate must use code evidence in the analyzed repository/commit.")
         if frame_keys and not any(s.model_dump_json() in frame_keys for s in evidence):
             raise failure("INVALID_CITATION", "Candidate must include a verified runtime-frame source.")
-        key = (item.location_id, item.reason)
-        if key not in seen:
-            seen.add(key)
-            result.append(CauseCandidate(location=location, evidence_refs=evidence, reason=sanitize_text(item.reason, 3000),
-                suggested_fix=sanitize_text(item.suggested_fix, 3000), uncertainty=sanitize_text(item.uncertainty, 2000)).model_dump(mode="json"))
-    return result
+        # Identical evidence is one candidate, even when the model chooses a
+        # supporting module block as its second location. Keep all explanations.
+        key = frozenset(s.model_dump_json() for s in evidence)
+        fix = sanitize_text(item.suggested_fix, 3000)
+        if len(frame_keys) < 2:
+            fix = ("先在调用方核验实际参数和既有输入契约，并增加对应回归测试。"
+                   "当前未核验调用方源码，不能据此截断输入、放宽异常类型或改变被调用函数语义。")
+        candidate = CauseCandidate(location=location, evidence_refs=evidence,
+            reason=sanitize_text(item.reason, 3000), suggested_fix=fix,
+            uncertainty=sanitize_text(item.uncertainty, 2000))
+        if key in groups:
+            previous = groups[key]
+            if location.model_dump_json() in frame_keys:
+                previous.location = location
+            for field in ("reason", "suggested_fix", "uncertainty"):
+                old, new = getattr(previous, field), getattr(candidate, field)
+                if new not in old:
+                    setattr(previous, field, old + "\n补充：" + new)
+        else:
+            groups[key] = candidate
+    result = sorted(groups.values(), key=lambda c: c.location.model_dump_json() not in frame_keys)
+    return [candidate.model_dump(mode="json") for candidate in result]
 
 
-async def analyze_causes_node(state):
+async def analyze_causes_node(state, runtime: Runtime[ExecutionContext] = None):
     from backend.core.retry import is_retryable
-    messages = [SystemMessage(content=SYSTEM_PROMPT), HumanMessage(content=diagnosis_prompt(state["parsed_exception"],
-        state["parsed_trace"]["exceptions"], state["frames"], state["context_text"], state["limitations"]))]
+    from backend.agents.contracts import historical_messages
+    from backend.core.public_knowledge import prepare_public_knowledge, reference_messages
+    from backend.core.dynamic_source import scope_messages
+    knowledge=await prepare_public_knowledge('bug_locator',state['input']['traceback'],state['context_text'])
+    warning_lines=[line for line in state['input']['traceback'].splitlines()
+        if re.search(r'\b(?:WARNING|WARN|[A-Za-z_]+Warning)\b',line,re.I)][:6]
+    log_messages=([HumanMessage(content='当前日志中的脱敏告警节选（未核验为根因，不能作为代码位置证据）：\n'
+        +sanitize_text('\n'.join(warning_lines),1500))] if warning_lines else [])
+    use_messages=([HumanMessage(content='请在limitations中用独立公共参考编号说明实际采用了哪些通用诊断原则；'
+        '如果公共参考与当前异常无关，明确说未采用，不强行归因。根因位置仍只能引用已核验源码ID。')]
+        if knowledge['references'] else [])
+    source_ids=list(range(1,len(state['selected_sources'])+1))
+    prompt_frames=[{**{k:v for k,v in frame.items() if k!='index'},'frame_index':frame['index'],
+        'verified_source_id':next((i+1 for i,source in enumerate(state['selected_sources']) if source==frame.get('source')),None)}
+        for frame in state['frames']]
+    messages = [SystemMessage(content=SYSTEM_PROMPT), *scope_messages(state), *reference_messages(knowledge), *historical_messages(runtime.context if runtime else None),
+                *log_messages,*use_messages,
+                HumanMessage(content=diagnosis_prompt(state["parsed_exception"],
+        state["parsed_trace"]["exceptions"], prompt_frames, state["context_text"], state["limitations"],source_ids))]
     for attempt in range(2):
         try:
             async with asyncio.timeout(get_settings().llm_timeout_seconds):
-                raw = await get_diagnosis_model().ainvoke(messages)
+                from backend.core.resources import prepare_llm
+                model = await prepare_llm(get_diagnosis_model)
+                raw = await model.ainvoke(messages)
             draft = DiagnosisDraft.model_validate(raw.model_dump() if hasattr(raw, "model_dump") else raw)
             candidates = validate_diagnosis(draft, state["selected_sources"], BugLocatorInput.model_validate(state["input"]).repo_id,
                 state["resolved_commit"], [f["source"] for f in state["frames"] if f["source"]])
             return {"candidates": candidates, "evidence_status": "sufficient" if draft.sufficient else "insufficient",
-                    "limitations": state["limitations"] + [sanitize_text(s) for s in draft.limitations]}
+                    "limitations": state["limitations"] + [sanitize_text(s) for s in draft.limitations],
+                    'public_knowledge':knowledge,'warnings':[*state.get('warnings',[]),*knowledge['warnings']]}
         except Exception as exc:
             if attempt == 0 and (is_retryable(exc) or getattr(exc, "code", None) == "INVALID_CITATION"):
-                messages.append(HumanMessage(content="输出或引用未通过校验。只用给定来源编号，location_id须在evidence_ids内；证据不足则sufficient=false。"))
+                messages.append(HumanMessage(content=f"输出或引用未通过校验。合法源码ID仅为{source_ids}，不是frame_index。location_id须在evidence_ids内；证据不足则sufficient=false。"))
                 await asyncio.sleep(.2)
                 continue
             raise
@@ -250,8 +303,13 @@ def validate_snapshot(state, context):
     catalog = get_catalog()
     try:
         request = BugLocatorInput.model_validate(state["input"])
-        with catalog.locked(request.repo_id, context.user_id) as session:
-            git = GitRepository(Path(session.record.root_path), catalog.settings.repo_allowed_roots)
+        with catalog.read_locked(request.repo_id, context.user_id) as session:
+            from backend.core.dynamic_source import approved_snapshot
+            metadata=approved_snapshot(session.record,context,request.commit)
+            if metadata:
+                if metadata.fetched_commit!=state['resolved_commit']:raise failure('GITHUB_COMMIT_MISMATCH','Audited snapshot changed during diagnosis.')
+                source_repository(session.record,catalog.settings,state["resolved_commit"],legacy_git=GitRepository).ensure_unchanged(state['resolved_commit'])
+            git = source_repository(session.record,catalog.settings,request.commit,legacy_git=GitRepository)
             head = git.clean_head()
             if state["commit_source"] == "head" and head != state["head_snapshot"]:
                 raise failure("REPOSITORY_CHANGED", "HEAD changed during diagnosis.")
@@ -273,5 +331,6 @@ async def finish_node(state, runtime: Runtime[ExecutionContext]):
         content = "候选原因（尚需运行数据验证）：\n" + "\n".join(
             f"{n}. {c.location.file_path}:L{c.location.start_line}-L{c.location.end_line} {c.location.symbol or ''}：{c.reason}；建议：{c.suggested_fix}；不确定性：{c.uncertainty}"
             for n, c in enumerate(report.candidates, 1))
-    response = BugLocatorResponse(status="done" if report.evidence_status == "sufficient" else "partial", content=content, data=report)
+    response = BugLocatorResponse(status="done" if report.evidence_status == "sufficient" else "partial", content=content, data=report,
+        warnings=state.get('warnings',[]),public_knowledge=state.get('public_knowledge',{}).get('references',[]))
     return {"result": response.model_dump(mode="json"), "status": response.status}

@@ -109,7 +109,7 @@ GRANT USAGE ON SCHEMA public TO devagent_user;
 \quit
 ```
 
-`eduagent_user` 是现有迁移脚本固定校验的兼容 Owner 名称，必须在新实例中设置独立密码，不需要旧项目及其任何凭据。运行时只使用 `devagent_user`，不要把 Owner 密码写入 `.env`，不要给应用账号 superuser、DDL、TEMP 或额外角色成员资格。
+`eduagent_user` 是本项目迁移脚本要求的数据库管理角色名，需在新实例中设置独立密码。运行时只使用 `devagent_user`，不要把管理角色密码写入 `.env`，不要给应用账号 superuser、DDL、TEMP 或额外角色成员资格。
 
 配置和真实模型文件准备好后，在项目根执行：
 
@@ -203,3 +203,13 @@ python -s -m scripts.repo_qa --user-id <USER_UUID> index --repo-id <REPO_UUID>
 离线入口见[根 README](../README.md)与[评测说明](../evaluation/README.md)。集成测试必须使用隔离的测试实例：部分夹具会插入 / 清理测试行或本次 UUID 的向量，不得对有价值的数据直接运行整套 integration。
 
 本版没有生产反向代理、TLS、团队权限、服务队列或远程 Git 集成。前端生产构建只生成静态文件，部署时还要配置 `/api` 代理；Vite preview 本身没有 dev server 的代理行为。本次整理没有验证全新机器安装、服务初始化和真实模型链路，见[发布验证](release_validation.md)。
+
+## 平台公共仓库只读发布（2026-12-04）
+
+服务器Settings支持PUBLIC_REPOSITORY_IDS，类型为UUID JSON数组，默认[]，没有发布API。管理员先在原repositories中核对真实仓库归属、来源/许可证、可用固定Commit与目录只读条件，再明确选择发布UUID。可以沿原scripts/repo_qa.py register/index管理自己的平台源码，不自动公开已登记用户仓库，不把公共知识来源清单当公共代码库。
+
+配置修改需重新加载服务Settings；当前单进程、无reload的正常服务需要按原流程受控重启，先确认无processing任务/活跃SSE，并接受进程内Checkpoint限制。本轮未实现在线发布、热更新或新的管理员权限系统。撤销时移除UUID并加载配置；生效后每次列表、详情、源码和任务准入重新检查，不使用旧页面缓存授权。在途已读上下文不会被瞬间销毁，不承诺配置文件未加载前已生效。
+
+GET /api/v1/repositories保持当前用户自有列表；另两个GET /api/v1/repositories/public、/public/{repo_id}要求真实登录且active，只返回已发布行，不暴露root_path和owner_id。公共源码访问使用Catalog.read_locked，返回无数据库连接/状态写方法的只读会话；Catalog.locked仍是owner管理。公共读取不授权登记他人仓库、索引写/删或任何源码编辑。Report、Session、测试产物仍属于实际执行者。
+
+本轮正常8010已加载代码，但PUBLIC_REPOSITORY_IDS保持空；真实发布/撤销正向测试只使用隔离8011与新建合成仓库UUID，没有发布任何旧数据。验收结果见docs/DevAgent_平台公共仓库目录与只读权限验收报告.md。

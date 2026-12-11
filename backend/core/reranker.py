@@ -1,4 +1,4 @@
-"""CrossEncoder ranking adapted from EduAgent and DevDocsRAG's scored retrieval."""
+"""CrossEncoder-based reranking for retrieved candidates."""
 
 import math
 from dataclasses import dataclass

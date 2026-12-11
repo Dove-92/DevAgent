@@ -1,4 +1,4 @@
-"""QA request/retrieval/answer grouping without education classification fields."""
+"""Request, retrieval evidence, and answer state for repository QA."""
 
 from typing import Annotated, Literal, NotRequired
 from uuid import UUID
@@ -13,6 +13,7 @@ from backend.agents.contracts import (
 class RepoQAInput(ContractModel):
     repo_id: UUID
     session_id: UUID
+    commit: CommitSHA | None = None
     question: Annotated[Text, StringConstraints(max_length=4000)] = Field(repr=False)
 
 

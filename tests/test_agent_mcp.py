@@ -14,7 +14,7 @@ from backend.mcp import agent_tools
 @pytest.mark.asyncio
 async def test_agent_identity_and_readonly_allowlist_over_real_protocol(tool_app):
     ctx = tool_app
-    trusted = ExecutionContext(user_id=ctx.user, session_id=uuid4(), request_id=uuid4(), use_mcp=True)
+    trusted = ctx.trusted.model_copy(update={'use_mcp':True})
     args = {'repo_id': str(ctx.repo), 'commit': ctx.commit, 'path': 'accounts.py', 'end_line': 1}
     async with ctx.app.router.lifespan_context(ctx.app):
         value = await call_mcp_tool('read_file', args, settings=ctx.settings, httpx_client_factory=ctx.factory,
@@ -34,7 +34,7 @@ async def test_agent_identity_and_readonly_allowlist_over_real_protocol(tool_app
 @pytest.mark.asyncio
 async def test_mcp_selected_source_hash_mismatch_is_rejected(tool_app, monkeypatch):
     ctx = tool_app
-    trusted = ExecutionContext(user_id=ctx.user, session_id=uuid4(), request_id=uuid4(), use_mcp=True)
+    trusted = ctx.trusted.model_copy(update={'use_mcp':True})
     async def call(name, arguments, **kwargs):
         return await call_mcp_tool(name, arguments, settings=ctx.settings, httpx_client_factory=ctx.factory, **kwargs)
     monkeypatch.setattr(agent_tools, 'call_mcp_tool', call)
@@ -68,7 +68,7 @@ async def test_workflow_report_authorization_requires_current_testgen_context(to
     from backend.core import test_context, test_runner
     from backend.agents.test_gen.state import ExecutionResult
     ctx = tool_app
-    trusted = ExecutionContext(user_id=ctx.user, session_id=uuid4(), request_id=uuid4(), use_mcp=True)
+    trusted = ctx.trusted.model_copy(update={'use_mcp':True})
     target = {'commit': ctx.commit, 'path': 'accounts.py', 'expected_behavior': 'controlled'}
     calls = []
     monkeypatch.setattr(test_context, 'verified_artifact', lambda *a: (ctx.root, {
@@ -79,7 +79,7 @@ async def test_workflow_report_authorization_requires_current_testgen_context(to
     monkeypatch.setattr(test_runner, 'run_pytest', run)
     async with ctx.app.router.lifespan_context(ctx.app):
         for kind, payload in [('auto', target), ('review_then_test', {'test_gen': target})]:
-            ctx.state.report = SimpleNamespace(id=trusted.request_id, session_id=trusted.session_id,
+            ctx.state.report = SimpleNamespace(id=trusted.request_id, user_id=ctx.user, status='processing', session_id=trusted.session_id,
                 repo_id=ctx.repo, task_type='auto', input={'task_type': kind, 'payload': payload})
             await call_mcp_tool('run_pytest', {'report_id': str(trusted.request_id)}, settings=ctx.settings,
                 httpx_client_factory=ctx.factory, context=trusted, agent_type='test_gen')
@@ -100,7 +100,7 @@ def test_mcp_search_hints_use_existing_exact_query_contract(monkeypatch, tmp_pat
     class Catalog:
         settings = SimpleNamespace(repo_allowed_roots=[tmp_path], rag_relevance_threshold=.75)
         @contextmanager
-        def locked(self, *args):
+        def read_locked(self, *args):
             yield SimpleNamespace(record=SimpleNamespace(index_status='ready', indexed_commit=commit, root_path=str(tmp_path)))
         def close(self): pass
     class Store:

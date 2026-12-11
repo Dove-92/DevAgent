@@ -129,7 +129,7 @@ def run_pytest(report_id, *, context, profile="python311-basic", cancel=None):
     path, manifest = verified_artifact(report_id, context, profile)
     catalog = get_catalog()
     try:
-        with catalog.locked(UUID(manifest["repository"]), context.user_id):
+        with catalog.read_locked(UUID(manifest["repository"]), context.user_id):
             pass
     finally:
         catalog.close()

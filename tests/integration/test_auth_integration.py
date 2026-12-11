@@ -1,5 +1,6 @@
 """Real PostgreSQL + ASGI auth, with transaction-only accounts and no migrations."""
 
+import asyncio
 import os
 from types import SimpleNamespace
 from uuid import UUID, uuid4
@@ -8,11 +9,11 @@ import httpx
 import pytest
 import pytest_asyncio
 from pydantic import SecretStr
-from sqlalchemy import select, text
+from sqlalchemy import func, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 from backend.config import get_settings
-from backend.core.auth import verify_password
+from backend.core.auth import hash_password, verify_password
 from backend.db.migrations import MigrationError
 from backend.db.models import User
 from backend.dependencies import get_db
@@ -42,8 +43,15 @@ async def auth_context():
             transaction = await connection.begin()
             try:
                 username = "auth_fixture_" + uuid4().hex
-                created = await connection.run_sync(lambda c: create_demo_user(c, username, PASSWORD))
-                identity = UUID(created["user_id"])
+                if await connection.scalar(select(func.count()).select_from(User)) == 0:
+                    created = await connection.run_sync(lambda c: create_demo_user(c, username, PASSWORD))
+                    identity = UUID(created["user_id"])
+                else:
+                    # An initialized installation must not delete its demo user
+                    # or weaken the one-time seed rule just to run auth tests.
+                    identity = uuid4()
+                    await connection.execute(insert(User).values(id=identity, username=username,
+                                                                password_hash=hash_password(PASSWORD)))
                 await connection.execute(text("SET LOCAL ROLE devagent_user"))
                 app = create_app(settings)
 
@@ -58,9 +66,21 @@ async def auth_context():
                             raise
 
                 app.dependency_overrides[get_db] = database_override
-                async with app.router.lifespan_context(app):
+                ready, release = asyncio.Event(), asyncio.Event()
+                async def serve_lifespan():
+                    # MCP's AnyIO cancel scope must enter and exit in one task;
+                    # pytest-asyncio resumes yield fixtures in another task.
+                    async with app.router.lifespan_context(app):
+                        ready.set()
+                        await release.wait()
+                lifespan = asyncio.create_task(serve_lifespan())
+                try:
+                    await asyncio.wait_for(ready.wait(), timeout=10)
                     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
                         yield SimpleNamespace(client=client, connection=connection, username=username, user_id=identity)
+                finally:
+                    release.set()
+                    await lifespan
             finally:
                 await transaction.rollback()
     finally:
@@ -68,7 +88,7 @@ async def auth_context():
 
 
 @pytest.mark.asyncio
-async def test_owner_seed_then_real_runtime_login_and_identity(auth_context):
+async def test_owner_fixture_then_real_runtime_login_and_identity(auth_context):
     ctx = auth_context
     login = await ctx.client.post("/api/v1/auth/login", json={"username": ctx.username, "password": PASSWORD})
     assert login.status_code == 200
